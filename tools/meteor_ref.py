@@ -130,10 +130,17 @@ def evaluate(request, lexicon):
     return {'over_budget': False, 'score': score, 'work': cost}
 
 
+def unique_members(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('duplicate request member')
+    return result
+
+
 def request(raw):
     if len(raw) > MAX_REQUEST:
         raise ValueError('request exceeds 32 MiB')
-    value = json.loads(raw.decode('utf-8'))
+    value = json.loads(raw.decode('utf-8'), object_pairs_hook=unique_members)
     if (not isinstance(value, dict)
             or set(value) != {'input', 'reference', 'meteor_work_budget'}
             or type(value['meteor_work_budget']) is not int

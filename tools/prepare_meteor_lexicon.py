@@ -8,6 +8,7 @@ import zipfile
 import zlib
 
 SOURCE_SHA256 = 'cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59'
+TABLE_SHA256 = 'fe649820402b5d695d52527419c0aafd378ecca06591b9cd3418ba3b2121ca9e'
 PARTS = ('noun', 'verb', 'adj', 'adv')
 
 
@@ -80,7 +81,7 @@ def encode(corpus):
 
 def save(path, raw):
     data = zlib.compress(raw, level=9)
-    if hashlib.sha256(data).hexdigest() != 'fe649820402b5d695d52527419c0aafd378ecca06591b9cd3418ba3b2121ca9e':
+    if hashlib.sha256(data).hexdigest() != TABLE_SHA256:
         raise ValueError('compressed data differs from the pinned table')
     with path.open('xb') as stream:
         stream.write(data)

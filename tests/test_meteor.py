@@ -1,9 +1,12 @@
+import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -41,6 +44,7 @@ class Meteor(unittest.TestCase):
         self.assertTrue(self.compare('İ'*129, 'a')['over_budget'])
         self.assertTrue(self.compare('x '*65537, '')['over_budget'])
         for line in (b'{}', b'null', b'broken',
+                     b'{"input":"a","input":"b","reference":"b","meteor_work_budget":5}',
                      b'{"input":"a","reference":"b","meteor_work_budget":true}',
                      b'{"input":42,"reference":"b","meteor_work_budget":3}'):
             with self.assertRaises(ValueError):
@@ -54,6 +58,12 @@ class Meteor(unittest.TestCase):
                 meteor_ref.load_table(target)
             with self.assertRaises(ValueError):
                 prepare_meteor_lexicon.save(target, b'bad')
+            self.assertEqual(prepare_meteor_lexicon.TABLE_SHA256, meteor_ref.TABLE_SHA256)
+            expected = hashlib.sha256(zlib.compress(b'synthetic', level=9)).hexdigest()
+            with patch.object(prepare_meteor_lexicon, 'TABLE_SHA256', expected):
+                with self.assertRaises(FileExistsError):
+                    prepare_meteor_lexicon.save(target, b'synthetic')
+                self.assertEqual(target.read_bytes(), b'invalid')
             for name, extra in [('meteor_ref.py', []),
                                 ('prepare_meteor_lexicon.py', [target])]:
                 result = subprocess.run([sys.executable, '-IB', ROOT/'tools'/name,
