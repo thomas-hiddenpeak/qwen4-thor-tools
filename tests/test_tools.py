@@ -42,11 +42,25 @@ class ToolTests(unittest.TestCase):
             conn = connect.return_value
             response = conn.getresponse.return_value
             response.status = 200
-            response.read.return_value = b'{"choices":[{}],"usage":{"completion_tokens":8}}'
+            response.read.return_value = json.dumps({
+                "choices": [{"message": {"role": "assistant", "content": "Hi"},
+                             "finish_reason": "stop"}], "usage": {"completion_tokens": 8}
+            }).encode()
             self.assertEqual(loadtest.one_request(9876, "hello", 8)[0], 8)
             connect.assert_called_once_with("127.0.0.1", 9876, timeout=1200)
             self.assertEqual(json.loads(conn.request.call_args.args[2])["model"], "qwen3.8-flash-next")
             conn.close.assert_called_once()
+
+    def test_invalid_completion(self):
+        for choices in [[{}], "failed", [], [{"message": {"role": "assistant", "content": "x"}}],
+                        [{"finish_reason": "stop", "message": {"role": "user", "content": "x"}}]]:
+            with patch.object(loadtest.http.client, "HTTPConnection") as connect:
+                reply = connect.return_value.getresponse.return_value
+                reply.status = 200
+                reply.read.return_value = json.dumps({
+                    "choices": choices, "usage": {"completion_tokens": 8}}).encode()
+                with self.assertRaises(ValueError):
+                    loadtest.one_request(8000, "hello", 8)
 
     def test_error_is_not_retried(self):
         for code in [200, 302, 429, 503]:
