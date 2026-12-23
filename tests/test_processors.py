@@ -44,6 +44,15 @@ class ProcessorTests(unittest.TestCase):
                           image_mean=[0.5]*3, image_std=[0.5]*3)
             path.write_text(json.dumps(config))
             self.assertEqual(video.metadata(path)["merge_size"], 2)
+            (path.parent / "alias").symlink_to(path.parent, target_is_directory=True)
+            for subdir in ["data", "alias/data"]:
+                output = path.parent / subdir
+                result = subprocess.run(
+                    [sys.executable, "-IB", ROOT / "tools/video_processor_ref.py",
+                     "--config", path, "--output", output], capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(b"outside the processor metadata directory", result.stderr)
+                self.assertFalse(output.exists())
             path.write_text(json.dumps(dict(config, patch_size=8)))
             with self.assertRaises(ValueError):
                 video.metadata(path)

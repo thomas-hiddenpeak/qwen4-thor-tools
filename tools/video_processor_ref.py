@@ -52,6 +52,10 @@ def main():
     ap.add_argument("--output", type=Path, required=True)
     args = ap.parse_args()
     settings = metadata(args.config)
+    output = args.output.resolve()
+    if any(output.is_relative_to(parent) for parent in
+           (args.config.parent.resolve(), args.config.resolve().parent)):
+        ap.error("choose an output directory outside the processor metadata directory")
     args.output.mkdir(parents=True, exist_ok=False)
     from PIL import Image
     from transformers import Qwen3VLVideoProcessor
