@@ -8,8 +8,7 @@ stops, installs or upgrades a model or a service.
 
 ## Offline checks
 
-Use Python 3.11 or later. Only the numerical references and their tests need
-NumPy. Run from a clean checkout in an isolated environment.
+Use Python 3.11 or later. The default offline tests and numerical references use NumPy. Run from a clean checkout in an isolated environment.
 
 ```sh
 python3 -m venv .venv
@@ -25,6 +24,24 @@ The MRoPE example checks mixed image, video and text positions. The roofline
 report uses historical assumptions and produces an estimate. Running it
 performs no hardware measurement. Tests use synthetic inputs and a simulated
 transport. They need no engine checkout, GPU, model or service.
+
+## Generate optional CPU test fixtures
+
+Use a separate Python environment with NumPy, Pillow and Transformers. The video
+processor also needs CPU PyTorch and torchvision. Tested with Python 3.12, NumPy
+2.5.2, Pillow 12.3.0, Transformers 5.16.1, torch 2.14.0+cpu and torchvision
+0.29.0+cpu. Set `MODEL_DIR` to the directory containing the local Qwen3.8-Flash-Next
+video processor metadata. Only this JSON file is read. No weights are loaded.
+
+```sh
+python3 -IB tools/vision_processor_ref.py --output build/images
+python3 -IB tools/video_processor_ref.py --config "$MODEL_DIR/video_preprocessor_config.json" --output build/videos
+```
+
+Use fresh output directories outside the model and keep generated files local.
+The image tool produces two PNG and text pairs. The video tool produces 27 PNG
+frames and a JSON reference covering six cases. Allow about 250 MiB for the outputs.
+These fixtures exercise preprocessing, independently of model inference.
 
 ## Local Chat workload
 
@@ -43,7 +60,7 @@ evaluation process for performance decisions.
 
 ## Origin and interface
 
-The four tools originated in
+The six tools originated in
 [Qwen4-Thor at c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)
 under the [MIT license](LICENSE). This repository maintains them independently.
 The client uses the loopback `/v1/chat/completions` HTTP interface.
