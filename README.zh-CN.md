@@ -52,8 +52,30 @@ python3 -IB tools/loadtest.py --port 8000 --model qwen3.8-flash-next \
 
 报告统计生成令牌数与耗时。性能决策使用引擎的正式评估流程。
 
+## 英文 METEOR 评分参考
+
+使用 Python 3.12 复现原始分数，只需标准库。请在本地准备
+[NLTK WordNet 3.0 语料压缩包](https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip)。
+转换器先核验压缩包和生成的词表，再创建新文件。已有输出不会被覆盖。
+
+```sh
+python3 -IB tools/prepare_meteor_lexicon.py wordnet.zip meteor-3.0.zlib
+echo '{"input":"blue car","reference":"blue auto","meteor_work_budget":285}' | python3 -IB tools/meteor_ref.py meteor-3.0.zlib
+```
+
+每行输入一个 JSON 对象，含换行最多 32 MiB。工作量预算为非负整数。
+示例得分 0.9375，消耗 285 单位。预算不足时返回空分数，工作量为零。
+离线工具没有服务沙箱，请只用于可信数据。本仓不分发语料和编译词表。
+期望词表的 SHA-256 为 `fe649820402b5d695d52527419c0aafd378ecca06591b9cd3418ba3b2121ca9e`。
+
+[原始评分器](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f2d2870bc3143479ddaa8fda36825c1d8c7d4f69/src/server/eval_meteor.py)
+及转换器源自 MIT 许可的引擎版本 `f2d2870bc`。命令行新增显式词表选择、
+输入校验和排他创建。[NLTK 3.9.2 Porter 实现](https://github.com/nltk/nltk/blob/3.9.2/nltk/stem/porter.py)
+保留默认扩展，移除了抽象基类和演示。详见 [Apache 2.0 许可](third_party/licenses/nltk-porter/LICENSE.txt)
+和 [Princeton WordNet 条款](third_party/licenses/wordnet/LICENSE)。
+
 ## 来源与接口
 
-六个工具源自 [Qwen4-Thor 提交 c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)，
+首批六个工具源自 [Qwen4-Thor 提交 c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)，
 沿用 [MIT 许可](LICENSE)，现由本仓独立维护。客户端只使用回环地址上的
 `/v1/chat/completions` HTTP 接口。

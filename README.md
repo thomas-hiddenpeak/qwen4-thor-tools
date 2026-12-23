@@ -58,9 +58,36 @@ python3 -IB tools/loadtest.py --port 8000 --model qwen3.8-flash-next \
 The report counts completion tokens and wall time. Use the engine's formal
 evaluation process for performance decisions.
 
+## English METEOR reference
+
+Use Python 3.12 to reproduce the original scores. Only the standard library
+is required. Supply the [NLTK WordNet 3.0 corpus archive](https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip)
+locally. The converter checks the archive and the resulting table before
+creating a new file. Existing output is never overwritten.
+
+```sh
+python3 -IB tools/prepare_meteor_lexicon.py wordnet.zip meteor-3.0.zlib
+echo '{"input":"blue car","reference":"blue auto","meteor_work_budget":285}' | python3 -IB tools/meteor_ref.py meteor-3.0.zlib
+```
+
+Each input line is a JSON object of at most 32 MiB, including its newline.
+Use a nonnegative integer work budget. The example yields a score of 0.9375
+and uses 285 units. An insufficient budget yields a null score and zero work.
+Run this offline diagnostic on trusted data. It has no service sandbox.
+No corpus or generated table is distributed here. The expected table SHA-256
+is `fe649820402b5d695d52527419c0aafd378ecca06591b9cd3418ba3b2121ca9e`.
+
+The [original scorer](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f2d2870bc3143479ddaa8fda36825c1d8c7d4f69/src/server/eval_meteor.py)
+and converter came from the MIT-licensed engine at `f2d2870bc`. The CLI adds
+explicit table selection, input checks and exclusive output creation.
+The [NLTK 3.9.2 Porter implementation](https://github.com/nltk/nltk/blob/3.9.2/nltk/stem/porter.py)
+retains the default extensions, with the abstract base class and demonstration
+removed. See the [Apache 2.0 license](third_party/licenses/nltk-porter/LICENSE.txt)
+and the [Princeton WordNet terms](third_party/licenses/wordnet/LICENSE).
+
 ## Origin and interface
 
-The six tools originated in
+The first six tools originated in
 [Qwen4-Thor at c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)
 under the [MIT license](LICENSE). This repository maintains them independently.
 The client uses the loopback `/v1/chat/completions` HTTP interface.
