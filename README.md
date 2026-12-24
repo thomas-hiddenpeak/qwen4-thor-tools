@@ -91,3 +91,21 @@ The first six tools originated in
 [Qwen4-Thor at c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)
 under the [MIT license](LICENSE). This repository maintains them independently.
 The client uses the loopback `/v1/chat/completions` HTTP interface.
+
+## Rebuild regex Unicode data
+
+Supply the extracted [regex-syntax 0.8.8 archive](https://static.crates.io/crates/regex-syntax/regex-syntax-0.8.8.crate)
+locally. This offline Python 3.11+ converter uses the standard library.
+It checks the Unicode 16.0.0 inputs and license against pinned digests before
+reading the data tables. It never builds the crate or overwrites an output.
+
+~~~sh
+python3 -IB tools/regex_unicode.py regex-syntax-0.8.8/src/unicode_tables unicode.inc
+sha256sum unicode.inc
+~~~
+
+Expected SHA-256 is
+`5b5e0fa5dcc2d7a10f50886af881731446da212e504a5beb3f621c97534fb881`.
+The output contains property aliases, inclusive intervals and simple case
+mappings. Keep the [data and source notices](third_party/licenses/regex)
+with redistributed tables. The engine builds with its checked-in data.

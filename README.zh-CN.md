@@ -79,3 +79,19 @@ echo '{"input":"blue car","reference":"blue auto","meteor_work_budget":285}' | p
 首批六个工具源自 [Qwen4-Thor 提交 c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)，
 沿用 [MIT 许可](LICENSE)，现由本仓独立维护。客户端只使用回环地址上的
 `/v1/chat/completions` HTTP 接口。
+
+## 重建正则表达式的 Unicode 数据
+
+先在本地解压 [regex-syntax 0.8.8 归档](https://static.crates.io/crates/regex-syntax/regex-syntax-0.8.8.crate)。
+此离线转换器只需 Python 3.11 以上的标准库，解析数据前校验 Unicode 16.0.0
+输入和许可的固定摘要。工具不编译 Rust 包，也不覆盖已有输出。
+
+~~~sh
+python3 -IB tools/regex_unicode.py regex-syntax-0.8.8/src/unicode_tables unicode.inc
+sha256sum unicode.inc
+~~~
+
+预期 SHA-256 为
+`5b5e0fa5dcc2d7a10f50886af881731446da212e504a5beb3f621c97534fb881`。
+输出包含属性别名、闭区间和简单大小写映射。再分发时请一并保留
+[数据与源码声明](third_party/licenses/regex)。引擎直接使用主仓已提交的数据构建。
