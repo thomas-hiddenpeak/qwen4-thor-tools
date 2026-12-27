@@ -75,6 +75,63 @@ Python 收据程序，服务端无需运行该程序。
 `tools/project_tasks/` 下的两个文件只保留所需的私有文件操作、锁与两种错误码。
 清单另存两份上游文件裁剪前的摘要。
 
+## 项目查询、日志对账与文件分页
+
+这些客户端按工具仓源码交付。使用可信的固定提交，保持检出路径稳定。
+上文四份归档各有独立清单。Linux 上的 Chat 和日志对账使用 Python 3.11 或更新版本即可。
+文件分页使用应用提供的 OpenAI SDK。导入时不会安装引擎或下载 SDK。
+
+### 离线检查 Chat 操作日志
+
+前两条命令只显示在线客户端的选项，不发请求。将 `run` 设为其中一个客户端创建的私有日志目录。
+最后一条命令只读检查，不发送请求、不执行工具、不重放。
+
+```sh
+python3 -IB tools/examples/agent_tools_demo.py --help
+python3 -IB tools/examples/project_query.py --help
+python3 -IB tools/examples/tool_recovery.py --directory "$run"
+```
+
+命令正常退出时也要看 JSON 的 `state`。已保存最终回复仍须业务核对。
+写入者还在运行时先等待。结果未知时保留整个目录，向原应用对账，自动重试始终关闭。
+需要保存私有细节时，用 `--output` 指定 `.q4t-work/` 下、日志目录外的新文件。
+旧操作保留原客户端、原路径和数据，不跨检出搬迁。已存两轮发行记录查询使用上文专用查询包恢复。
+
+### 查询核准的项目资料
+
+两个在线命令都接收 `--base-url` 和 `.q4t-work/` 下未占用的 `--directory`。
+使用独立的私有检出，只放入核准的输入。应用数据与日志不要提交到 Git。
+在专用克隆中先将 `/docs/` 加入 `.git/info/exclude` 再放入本地资料。
+确认 Git 未跟踪这些输入，只逐件暂存源码。
+演示程序使用固定样例。项目客户端另需 `--question`，可读取相对检出根目录的
+`docs/` 下的 Markdown、JSON 或 `build/q4t.release.json`。
+问题和命中的资料片段可能发给所选服务。按引用的行号和来源摘要核对答案。
+[Node 项目参数校验器](tools/examples/js/project_profile.mjs)只检查参数格式和大小。
+每个来源的访问授权与有界读取由应用负责。
+
+命令行只适用于获准使用且允许无凭据请求的本机服务。
+项目查询需要鉴权时，通过 `client=` 给 `tools.examples.project_query.run`
+传入已配置的 `ChatClient`，使用与它一致的服务地址。不要把凭据写入参数或 URL。
+Thor 开发实测全程持有[引擎 GPU 租约](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/main/AGENTS.md)。
+这些命令均不启动服务。
+
+### 读取 Files 分页与转换旧函数声明
+
+| 任务 | Python | Node |
+|---|---|---|
+| 读取核验过的 Files 分页 | [files_client.py](tools/serve_responses/files_client.py) 的 `iter_file_pages` 或 `iter_file_pages_async` | [files_client.mjs](tools/serve_responses/files_client.mjs) 的 `iterFilePages` |
+| 显式转换 Chat 请求 | [legacy_tools.py](tools/examples/legacy_tools.py) 的 `migrate_legacy_functions` | [legacy_tools.mjs](tools/examples/js/legacy_tools.mjs) 的 `migrateLegacyFunctions` |
+
+使用 Node.js 22 或更新版本。文件时间戳核对需读取 JSON 数字原文，
+旧函数转换用 `JSON.rawJSON` 保留精确数字。
+使用没有隐式过滤条件的专用 SDK 客户端。接受整页后再保存 `last_id`，遇到 `has_more=false` 即停止。
+中断后将 `after` 设为已确认的最后一个游标，保持身份、排序和用途不变。
+仅确认文件列表页面内存预留失败时才缩小被拒页面，最多缩小五次。
+Chat 转换保留对话历史，不修改原请求，不发送请求。
+
+本组模块、用例与旧函数合成夹具源自 [MIT 许可的引擎源码 d19bdabb8](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591)。
+三个 Python 命令在隔离模式下从本检出导入模块。Files 和旧函数转换助手与原件逐字节相同。
+
 ## 离线核验
 
 使用 Python 3.11 或更新版本。默认离线测试和数值参考需要 NumPy。客户端测试另需 Git、gzip 和 Node.js（已测 24.18.0）。在干净检出目录执行：

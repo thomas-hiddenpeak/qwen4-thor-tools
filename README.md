@@ -102,6 +102,79 @@ The four lookup and record modules match the upstream commit in
 retain the required private file and locking primitives and two error codes.
 The manifest also records both upstream file digests before extraction.
 
+## Project queries, journal inspection and Files
+
+Use a trusted, fixed revision of this tools repository for these source
+clients. Keep the checkout at a stable path. The four archives above have
+separate file lists. Python 3.11+ on Linux is sufficient for Chat and journal
+inspection. Files pagination uses the application's OpenAI SDK. No engine
+installation or SDK download occurs on import.
+
+### Inspect a Chat journal offline
+
+The first two commands show the live clients' options without sending a
+request. Set `run` to a private journal created by one of these clients.
+The last command reads it without sending, executing tools or replaying a
+request.
+
+```sh
+python3 -IB tools/examples/agent_tools_demo.py --help
+python3 -IB tools/examples/project_query.py --help
+python3 -IB tools/examples/tool_recovery.py --directory "$run"
+```
+
+Check the JSON `state`, even if the command exits successfully. A saved final
+response still needs application validation. If a writer is active, wait.
+For an unknown outcome, preserve the directory and reconcile it with the
+original application. Automatic retry stays off. To save private details,
+pass `--output` with a new path under `.q4t-work/` outside the journal.
+Never move old operations between checkouts. Keep the issuing client, paths
+and data together. Use the dedicated lookup package above to recover stored
+two-turn release queries.
+
+### Query approved project data
+
+The two live commands accept `--base-url` and a fresh `--directory` under
+`.q4t-work/`. Use a dedicated private checkout. Only place approved inputs
+there. Keep application data and journals out of Git. In a dedicated clone,
+add `/docs/` to `.git/info/exclude` before adding local inputs. Check that
+no inputs are tracked and stage source files individually. The demo uses a fixed
+sample. The project client also takes `--question` and reads Markdown and
+JSON under `docs/` or `build/q4t.release.json` relative to the checkout.
+It can send the question and matching excerpts to the selected service.
+Verify the answer against the cited lines and source digests.
+[Node project validators](tools/examples/js/project_profile.mjs) check argument
+shape and size only. The application must authorize each source and perform
+the bounded read.
+
+Use the CLIs only with an authorized local service that accepts requests
+without credentials. For authenticated project queries, supply a configured
+`ChatClient` as `client=` to `tools.examples.project_query.run` and use its
+matching endpoint. Keep credentials out of arguments and URLs. For Thor
+development hold the [engine GPU lease](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/main/AGENTS.md)
+for the entire live validation. No command here starts a service.
+
+### Read Files pages and convert legacy function declarations
+
+| Task | Python | Node |
+|---|---|---|
+| Read checked Files pages | `iter_file_pages` or `iter_file_pages_async` from [files_client.py](tools/serve_responses/files_client.py) | `iterFilePages` from [files_client.mjs](tools/serve_responses/files_client.mjs) |
+| Explicitly convert a Chat request | `migrate_legacy_functions` from [legacy_tools.py](tools/examples/legacy_tools.py) | `migrateLegacyFunctions` from [legacy_tools.mjs](tools/examples/js/legacy_tools.mjs) |
+
+Use Node.js 22 or later with JSON reviver source text for Files timestamps
+and `JSON.rawJSON` for exact numbers in legacy conversions. Supply a dedicated
+SDK client without implicit filters. Save `last_id` only
+after accepting the page. Stop at `has_more=false`. On interruption resume
+with `after` set to the last confirmed cursor, the same identity, order and
+purpose. Only a confirmed Files page reservation failure can shrink a rejected
+page, at most five times. The Chat converters preserve conversation history
+and leave the input untouched. Conversion sends no request.
+
+These modules, tests and synthetic legacy vectors derive from
+[the MIT engine sources at d19bdabb8](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591).
+The three Python commands resolve imports from this checkout in isolated
+mode. Files and legacy conversion helpers match their original sources.
+
 ## Offline checks
 
 Use Python 3.11 or later. The default offline tests and numerical references use NumPy. Client tests also require Git, gzip and Node.js (tested with 24.18.0). Run from a clean checkout in an isolated environment.
