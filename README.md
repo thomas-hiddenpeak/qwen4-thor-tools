@@ -136,11 +136,16 @@ two-turn release queries.
 
 The two live commands accept `--base-url` and a fresh `--directory` under
 `.q4t-work/`. Use a dedicated private checkout. Only place approved inputs
-there. Keep application data and journals out of Git. The demo uses a fixed
+there. Keep application data and journals out of Git. In a dedicated clone,
+add `/docs/` to `.git/info/exclude` before adding local inputs. Check that
+no inputs are tracked and stage source files individually. The demo uses a fixed
 sample. The project client also takes `--question` and reads Markdown and
 JSON under `docs/` or `build/q4t.release.json` relative to the checkout.
 It can send the question and matching excerpts to the selected service.
 Verify the answer against the cited lines and source digests.
+[Node project validators](tools/examples/js/project_profile.mjs) check argument
+shape and size only. The application must authorize each source and perform
+the bounded read.
 
 Use the CLIs only with an authorized local service that accepts requests
 without credentials. For authenticated project queries, supply a configured
@@ -156,7 +161,9 @@ for the entire live validation. No command here starts a service.
 | Read checked Files pages | `iter_file_pages` or `iter_file_pages_async` from [files_client.py](tools/serve_responses/files_client.py) | `iterFilePages` from [files_client.mjs](tools/serve_responses/files_client.mjs) |
 | Explicitly convert a Chat request | `migrate_legacy_functions` from [legacy_tools.py](tools/examples/legacy_tools.py) | `migrateLegacyFunctions` from [legacy_tools.mjs](tools/examples/js/legacy_tools.mjs) |
 
-Supply a dedicated SDK client without implicit filters. Save `last_id` only
+Use Node.js 22 or later with JSON reviver source text for Files timestamps
+and `JSON.rawJSON` for exact numbers in legacy conversions. Supply a dedicated
+SDK client without implicit filters. Save `last_id` only
 after accepting the page. Stop at `has_more=false`. On interruption resume
 with `after` set to the last confirmed cursor, the same identity, order and
 purpose. Only a confirmed Files page reservation failure can shrink a rejected

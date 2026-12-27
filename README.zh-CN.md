@@ -101,9 +101,13 @@ python3 -IB tools/examples/tool_recovery.py --directory "$run"
 
 两个在线命令都接收 `--base-url` 和 `.q4t-work/` 下未占用的 `--directory`。
 使用独立的私有检出，只放入核准的输入。应用数据与日志不要提交到 Git。
+在专用克隆中先将 `/docs/` 加入 `.git/info/exclude` 再放入本地资料。
+确认 Git 未跟踪这些输入，只逐件暂存源码。
 演示程序使用固定样例。项目客户端另需 `--question`，可读取相对检出根目录的
 `docs/` 下的 Markdown、JSON 或 `build/q4t.release.json`。
 问题和命中的资料片段可能发给所选服务。按引用的行号和来源摘要核对答案。
+[Node 项目参数校验器](tools/examples/js/project_profile.mjs)只检查参数格式和大小。
+每个来源的访问授权与有界读取由应用负责。
 
 命令行只适用于获准使用且允许无凭据请求的本机服务。
 项目查询需要鉴权时，通过 `client=` 给 `tools.examples.project_query.run`
@@ -118,6 +122,8 @@ Thor 开发实测全程持有[引擎 GPU 租约](https://github.com/thomas-hidde
 | 读取核验过的 Files 分页 | [files_client.py](tools/serve_responses/files_client.py) 的 `iter_file_pages` 或 `iter_file_pages_async` | [files_client.mjs](tools/serve_responses/files_client.mjs) 的 `iterFilePages` |
 | 显式转换 Chat 请求 | [legacy_tools.py](tools/examples/legacy_tools.py) 的 `migrate_legacy_functions` | [legacy_tools.mjs](tools/examples/js/legacy_tools.mjs) 的 `migrateLegacyFunctions` |
 
+使用 Node.js 22 或更新版本。文件时间戳核对需读取 JSON 数字原文，
+旧函数转换用 `JSON.rawJSON` 保留精确数字。
 使用没有隐式过滤条件的专用 SDK 客户端。接受整页后再保存 `last_id`，遇到 `has_more=false` 即停止。
 中断后将 `after` 设为已确认的最后一个游标，保持身份、排序和用途不变。
 仅确认文件列表页面内存预留失败时才缩小被拒页面，最多缩小五次。

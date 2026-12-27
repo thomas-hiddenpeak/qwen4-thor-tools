@@ -21,7 +21,8 @@ class ApplicationClients(unittest.TestCase):
                     self.assertIn('--directory', run.stdout)
             self.assertEqual(list(Path(cwd).iterdir()), [])
 
-    def test_node_files_and_chat_migration(self):
+    def test_node_application_clients(self):
         clean = {k: v for k, v in os.environ.items() if k not in ('NODE_OPTIONS', 'NODE_PATH')}
-        subprocess.run(['node', '--test', 'tests/test_files_client.mjs', 'tests/test_legacy_tools.mjs'],
-                       cwd=ROOT, env=clean, check=True)
+        cases = ['tests/test_files_client.mjs', 'tests/test_legacy_tools.mjs',
+                 'tests/test_project_profile.mjs']
+        subprocess.run(['node', '--test', *cases], cwd=ROOT, env=clean, check=True)
