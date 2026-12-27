@@ -132,6 +132,57 @@ Chat 转换保留对话历史，不修改原请求，不发送请求。
 本组模块、用例与旧函数合成夹具源自 [MIT 许可的引擎源码 d19bdabb8](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591)。
 三个 Python 命令在隔离模式下从本检出导入模块。Files 和旧函数转换助手与原件逐字节相同。
 
+## 缓存分组与视觉查询
+
+新任务使用工具仓的完整源码。这五个文件改编自 [MIT 许可的引擎示例](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/b0fe3e2355d64f2fb0e1f89a025fb53d4ca27b47/tools/examples)，独立于四个归档。
+在 Linux 上用 Python 3.11 或更新版本，从工具仓根目录执行。已有操作与数据留在原检出。
+新缓存状态增加了每路词元序列的摘要。
+
+### 离线准备代理分组
+
+将 `MODEL_DIR` 设为可信的 Qwen3.8-Flash-Next 本地分词器目录。在客户端环境安装 Transformers，
+本次使用 5.17.0。为每组使用新的私有目录。准备阶段只读本地分词文件，不加载权重或发送请求。
+
+```sh
+python3 -IB tools/examples/agent_cache_demo.py prepare \
+  --model-dir "$MODEL_DIR" --boundary 8192 --directory .q4t-work/group
+```
+
+使用 `--boundary 32768` 另建目录。执行以下命令会**实际发送 5 条生成请求**。
+先在可信服务上配置[配套缓存与槽位容量](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b0fe3e2355d64f2fb0e1f89a025fb53d4ca27b47/docs/AGENT_CACHE_INTEGRATION.md)，将 `BASE_URL` 设为其源地址。示例使用无需 API Key 的直连入口。
+
+```sh
+python3 -IB tools/examples/agent_cache_demo.py run \
+  --directory .q4t-work/group --base-url "$BASE_URL"
+```
+
+客户端重新核对提示原文、词元、共享前缀和容量。主会话先写入缓存，三个子会话并发请求，再将三份结果回填到主会话。
+原始文本完整保留，包括以 `length` 截断的内容。请核对终止原因和实际缓存命中量。
+每条流须匹配原请求，包含用量、`[DONE]` 并读到 EOF。目录包含取消凭据、会话和响应，须保持私有。
+中断后保留 `run-started.json`，对照服务记录和本地请求、响应确认结果，不得重发整组来恢复。
+
+### 查询启用视觉的服务
+
+以下命令会**发送媒体**，仅输入获准的文件。PNG、JPEG 只需标准库。使用 TLS 时指定 HTTPS 源地址，
+按需用 `--ca-file` 提供私有 CA、用 `--api-key-file` 传入密钥文件。密钥须为当前用户所有的普通文件，
+权限设为 0600，最多 4096 字节。客户端检查已打开的文件，无需安装网关。
+
+```sh
+python3 -IB tools/examples/vision_query.py --base-url "$BASE_URL" \
+  --image "$IMAGE" --question 'Read the table.'
+python3 -IB tools/examples/vision_query.py --base-url "$BASE_URL" \
+  --video "$VIDEO" --frames 8 --question 'Which way does the object move?' \
+  --schema-file tools/examples/vision_direction.schema.json --max-tokens 768
+```
+
+客户端检查媒体能力、展开后的预检、输入用量和完整回答，默认 SSE，`--no-stream` 选择 JSON。
+输出预算默认 256 个词元，不自动重试。schema 同时进入提示与输出约束，视觉准确性须另验。
+
+本地视频需要同一 Python 环境提供带 FFmpeg 的 OpenCV，本次使用 4.8.0。
+CPU 子进程从最多 128 MiB 的普通文件采样 2 至 32 帧，检查时间戳递增，默认限时 30 秒。
+显式实验接口 `sample_video(..., backend="jetson")` 另需 Pillow、PyGObject 与 Jetson GStreamer 组件。
+硬件解码仍待验收，查询命令固定使用 CPU 采样。在引擎设备开发时遵守[独占租约规则](CONTRIBUTING.md)。
+
 ## 离线核验
 
 使用 Python 3.11 或更新版本。默认离线测试和数值参考需要 NumPy。客户端测试另需 Git、gzip 和 Node.js（已测 24.18.0）。在干净检出目录执行：

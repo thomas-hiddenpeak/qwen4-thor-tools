@@ -175,6 +175,75 @@ These modules, tests and synthetic legacy vectors derive from
 The three Python commands resolve imports from this checkout in isolated
 mode. Files and legacy conversion helpers match their original sources.
 
+## Cache groups and visual queries
+
+Use this source checkout for new operations. The five example files derive
+from the [MIT engine examples](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/b0fe3e2355d64f2fb0e1f89a025fb53d4ca27b47/tools/examples).
+They ship separately from the four archives. Start in the tools root on
+Linux with Python 3.11 or later. Keep old operations in the original checkout
+with their data. The new cache state includes a digest of each token sequence.
+
+### Prepare an agent group offline
+
+Set `MODEL_DIR` to a trusted, local Qwen3.8-Flash-Next tokenizer directory.
+Install Transformers in the client environment (tested with 5.17.0). Use a
+fresh private directory. Preparation reads tokenizer files locally, loads
+no weights and sends no requests.
+
+```sh
+python3 -IB tools/examples/agent_cache_demo.py prepare \
+  --model-dir "$MODEL_DIR" --boundary 8192 --directory .q4t-work/group
+```
+
+Use a separate directory for `--boundary 32768`. To send **five live requests**,
+first configure the [matching cache and slot capacities](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b0fe3e2355d64f2fb0e1f89a025fb53d4ca27b47/docs/AGENT_CACHE_INTEGRATION.md)
+on a trusted service. Set `BASE_URL` to its origin. This demo uses a direct
+endpoint without an API key.
+
+```sh
+python3 -IB tools/examples/agent_cache_demo.py run \
+  --directory .q4t-work/group --base-url "$BASE_URL"
+```
+
+The client verifies the original prompts, tokens, shared prefix and capacities
+again. It seeds one main session, sends three concurrent child requests and
+continues the main session with all three results. It preserves raw text,
+including output cut off at `length`. Check the finish reasons and actual
+cached counts. Each reply must match the request and end with usage,
+`[DONE]` and EOF. Keep the directory private. It contains cancellation tokens,
+session data and responses. If interrupted, keep `run-started.json`, compare
+the saved requests and responses with service records and resolve the outcome
+before acting. Never resend the group to recover it.
+
+### Query a media-enabled service
+
+These commands **send media** to the configured service. Use approved files.
+PNG and JPEG need only the standard library. For TLS, pass an HTTPS origin,
+`--ca-file` for a private CA and `--api-key-file` when required. Supply a
+regular key file owned by the current user, mode 0600, at most 4096 bytes.
+The client checks the open file itself and needs no gateway installation.
+
+```sh
+python3 -IB tools/examples/vision_query.py --base-url "$BASE_URL" \
+  --image "$IMAGE" --question 'Read the table.'
+python3 -IB tools/examples/vision_query.py --base-url "$BASE_URL" \
+  --video "$VIDEO" --frames 8 --question 'Which way does the object move?' \
+  --schema-file tools/examples/vision_direction.schema.json --max-tokens 768
+```
+
+The query checks media capability, expanded preflight, input usage and a
+complete answer. It uses SSE by default, supports `--no-stream` for JSON
+and never retries. The default output budget is 256 tokens. The schema
+enters both the prompt and output constraint. Check visual accuracy separately.
+
+Local video requires OpenCV with FFmpeg in the same Python environment
+(tested with 4.8.0). A CPU worker samples 2–32 frames with increasing timestamps
+from a regular file of up to 128 MiB. Its default deadline is 30 seconds.
+The explicit experimental `sample_video(..., backend="jetson")` path also needs
+Pillow, PyGObject and Jetson GStreamer elements. Hardware decoding remains
+unqualified. The query always uses CPU sampling. For development on the
+engine device, follow its [exclusive lease rules](CONTRIBUTING.md).
+
 ## Offline checks
 
 Use Python 3.11 or later. The default offline tests and numerical references use NumPy. Client tests also require Git, gzip and Node.js (tested with 24.18.0). Run from a clean checkout in an isolated environment.
