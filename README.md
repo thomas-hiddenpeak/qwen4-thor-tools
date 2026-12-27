@@ -2,13 +2,64 @@
 
 [简体中文](README.zh-CN.md) · [Engine](https://github.com/thomas-hiddenpeak/qwen4-thor) · [Contributing](CONTRIBUTING.md)
 
-Run numerical references, explore prefill costs or send a small local Chat
+Build application clients, run numerical references, explore prefill costs or send a small local Chat
 workload independently of the Qwen4-Thor server installation. No tool starts,
 stops, installs or upgrades a model or a service.
 
+## Chat and Responses clients
+
+Use this repository alone to build the same client archives as the
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/evidence/serve-response-cache-20261228/README.md).
+The server runs independently of these application clients. Start from a trusted,
+clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
+or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
+running service or installed OpenAI SDK.
+
+| Package | Select with | Files | SHA-256 prefix |
+|---|---|---:|---|
+| Single-turn Chat and Responses readers | Default | 8 | `6577bd903d69` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `a3163eb3eec0` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `9cda3453edf6` |
+
+The ten-file package excludes Chat helpers. Choose the default or the
+sixteen-file package for stored Chat operations. Keep the whole package and
+its paths together. The files include Python modules, Node ES modules and
+Responses TypeScript declarations. Follow the
+[client contracts](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/SDK_METHOD_COMPATIBILITY.md)
+when supplying a live SDK client.
+
+```sh
+python3 -IB tools/client_handoff.py --build
+python3 -IB tools/client_handoff.py --tool-followup --build
+python3 -IB tools/client_handoff.py --project-title --build
+```
+
+Each command reports its archive path under `build/clients/<sha256>/`.
+Set `archive` to the received file and `app` to a fresh, empty directory.
+This example checks the default reader before extraction and verifies the
+listed files afterwards. Repeat the same selection on both checks for another
+package. Run in a stable directory without concurrent writers.
+
+```sh
+python3 -IB tools/client_handoff.py --check "$archive" &&
+  tar -xzf "$archive" -C "$app" &&
+  python3 -IB tools/client_handoff.py --check-files "$app"
+```
+
+[clients.json](clients.json) records the full digests, upstream source commit
+and delivery receipts. The files match the
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591/tools)
+byte for byte. The verifier adapts the
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/tools/ci/client_handoff.py).
+Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
+must replace the matching sources and receipt together. Keep existing
+operations on the issuing package with their original requests and checkpoints.
+If verification fails, use the previous trusted archive. Never replay a write
+to repair an installation.
+
 ## Offline checks
 
-Use Python 3.11 or later. The default offline tests and numerical references use NumPy. Run from a clean checkout in an isolated environment.
+Use Python 3.11 or later. The default offline tests and numerical references use NumPy. Client tests also require Git, gzip and Node.js (tested with 24.18.0). Run from a clean checkout in an isolated environment.
 
 ```sh
 python3 -m venv .venv
@@ -90,7 +141,7 @@ and the [Princeton WordNet terms](third_party/licenses/wordnet/LICENSE).
 The first six tools originated in
 [Qwen4-Thor at c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)
 under the [MIT license](LICENSE). This repository maintains them independently.
-The client uses the loopback `/v1/chat/completions` HTTP interface.
+The load test uses the loopback `/v1/chat/completions` HTTP interface.
 
 ## Rebuild regex Unicode data
 

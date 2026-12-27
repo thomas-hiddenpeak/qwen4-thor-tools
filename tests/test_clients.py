@@ -1,0 +1,137 @@
+"""Offline contracts for the pinned client delivery. No server or SDK imports."""
+from hashlib import sha256
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+import client_handoff as clients
+
+
+class ClientDeliveryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.commit = clients.git(ROOT, 'rev-parse', '--verify', 'HEAD').decode().strip()
+        cls.record = json.loads(clients.git(ROOT, 'show', cls.commit + ':clients.json'))
+
+    def test_exact_archives_and_offline_dispatch(self):
+        for profile, count in [('reader', 8), ('followup', 10), ('title', 16)]:
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp).resolve()
+                package, paths = clients.PACKAGES[profile]
+                self.assertEqual(len(set(paths)), count)
+                digest = self.record['archives'][profile]['sha256']
+                data = clients.archive(ROOT, self.commit, paths)
+                self.assertEqual(sha256(data).hexdigest(), digest)
+                path = clients.publish(root, data, digest, package)
+                self.assertEqual(clients.publish(root, data, digest, package), path)
+                report = clients.run(ROOT, profile, check=path)
+                self.assertTrue(report['archives_checked'])
+                self.assertEqual(report['files'], count)
+                other = 'reader' if profile != 'reader' else 'title'
+                with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                    clients.run(ROOT, other, check=path)
+                app = root / 'app'
+                # Copy exact allowlisted file bytes, never archive paths or modes.
+                with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as bundle:
+                    for name in paths:
+                        target = app / name
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(bundle.extractfile(name).read())
+                check = clients.run(ROOT, profile, check_files=app)
+                self.assertFalse(check['archives_checked'])
+                self.assertEqual(check['expected_archive_sha256'], digest)
+                self.check_readers(app, paths)
+                path.write_bytes(data[:-1])
+                with self.assertRaisesRegex(ValueError, 'SHA-256'):
+                    clients.run(ROOT, profile, check=path)
+                with self.assertRaisesRegex(ValueError, 'Refusing to replace'):
+                    clients.publish(root, data, digest, package)
+                self.assertEqual(path.read_bytes(), data[:-1])
+
+    def check_readers(self, app, paths):
+        # Resolve every module from this package, including the follow-up profile
+        # which deliberately excludes the Chat helpers.
+        clean = {k: v for k, v in os.environ.items() if k not in ('NODE_PATH', 'NODE_OPTIONS')}
+        subprocess.run([sys.executable, '-ISB', '-c', PYTHON_READER,
+                        *(p for p in paths if p.endswith('.py'))], cwd=app, check=True)
+        subprocess.run(['node', '--input-type=module', '-e', NODE_READER,
+                        *(p for p in paths if p.endswith('.mjs'))], cwd=app, env=clean, check=True)
+
+    def test_extracted_file_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            part = root / 'tools'
+            part.mkdir()
+            entry = part / 'entry.py'
+            files = {'tools/entry.py': sha256(b'original').hexdigest()}
+            entry.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                clients.verify_files(root, files)
+            entry.write_bytes(b'original')
+            entry.chmod(0o700)
+            with self.assertRaises(ValueError):
+                clients.verify_files(root, files)
+            entry.chmod(0o600)
+            clients.verify_files(root, files)
+            copy = root / 'copy'
+            entry.rename(copy)
+            entry.symlink_to(copy)
+            with self.assertRaises(ValueError):
+                clients.verify_files(root, files)
+            entry.unlink()
+            copy.rename(entry)
+            part.rename(root / 'other')
+            part.symlink_to(root / 'other', target_is_directory=True)
+            with self.assertRaises(OSError):
+                clients.verify_files(root, files)
+
+    def test_no_redirected_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / 'other').mkdir()
+            (root / 'build').symlink_to(root / 'other', target_is_directory=True)
+            with self.assertRaisesRegex(ValueError, 'redirected'):
+                clients.publish(root, b'payload', sha256(b'payload').hexdigest(), 'package.tar.gz')
+            self.assertEqual(list((root / 'other').iterdir()), [])
+
+
+PYTHON_READER = """
+from pathlib import Path
+import importlib
+import sys
+sys.path.insert(0, str(Path.cwd()))
+for name in sys.argv[1:]:
+    path = Path(name)
+    module = importlib.import_module('.'.join(path.with_suffix('').parts))
+    assert Path(module.__file__).resolve() == path.resolve()
+from tools.serve_responses.stream_client import response_client_calls, ResponseStreamProtocolError
+call = dict(type='function_call', id='fc_a', call_id='call_a', name='lookup', arguments='{}', status='completed')
+reply = dict(object='response', id='resp_a', status='completed', output=[call])
+request = dict(input='Q', tools=[dict(type='function', name='lookup')], prompt_cache_key='project')
+assert response_client_calls(dict(reply, prompt_cache_key='project'), request=request) == [call]
+try:
+    response_client_calls(reply, request=request)
+except ResponseStreamProtocolError as error:
+    assert 'cache key' in str(error)
+else:
+    raise AssertionError('Released a tool without its requested cache key')
+"""
+
+NODE_READER = """
+import assert from 'node:assert/strict';
+import {responseClientCalls} from './tools/serve_responses/stream_client.mjs';
+for (const path of process.argv.slice(1)) await import('./' + path);
+const call = {type:'function_call', id:'fc_a', call_id:'call_a', name:'lookup', arguments:'{}', status:'completed'};
+const reply = {object:'response', id:'resp_a', status:'completed', output:[call]};
+const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};
+assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
+assert.throws(() => responseClientCalls(reply, {request}), /cache key/);
+"""

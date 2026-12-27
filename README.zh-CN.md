@@ -2,12 +2,51 @@
 
 [English](README.md) · [引擎](https://github.com/thomas-hiddenpeak/qwen4-thor) · [贡献指南](CONTRIBUTING.md)
 
-这里提供独立的数值参考、预填充成本估算和本机 Chat 小型负载工具。
+这里提供应用客户端、独立的数值参考、预填充成本估算和本机 Chat 小型负载工具。
 工具与服务安装分离，不启动、停止、安装或升级模型和服务。
+
+## Chat 和 Responses 客户端
+
+仅用本仓即可重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/evidence/serve-response-cache-20261228/README.md)
+相同的客户端归档。服务端可脱离这些应用客户端运行。请从可信、干净的 Git 检出开始，浅克隆也可使用。
+在 Linux 上打包需要 Python 3.11 或更新版本、支持 `archive --mtime` 的 Git 和 GNU gzip。
+无需引擎仓、模型、运行中的服务或已安装的 OpenAI SDK。
+
+| 包 | 选择方式 | 文件数 | SHA-256 前缀 |
+|---|---|---:|---|
+| 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `6577bd903d69` |
+| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `a3163eb3eec0` |
+| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `9cda3453edf6` |
+
+十文件包不含 Chat 辅助模块。已存 Chat 操作请选择默认包或十六文件包。
+使用完整归档并保留原始相对路径。包内包含 Python 模块、Node ES 模块和 Responses 的
+TypeScript 类型声明。接入实际 SDK 时参阅[客户端合同](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/SDK_METHOD_COMPATIBILITY.md)。
+
+```sh
+python3 -IB tools/client_handoff.py --build
+python3 -IB tools/client_handoff.py --tool-followup --build
+python3 -IB tools/client_handoff.py --project-title --build
+```
+
+各命令输出 `build/clients/<sha256>/` 下的归档路径。将 `archive` 设为收到的归档文件，
+`app` 设为新建的空目录。以下示例先核实默认包，解包后再逐件核对清单所列文件。
+如果选择其他包，两次检查须使用相同的选择参数。操作时保持目录稳定，避免并发写入。
+
+```sh
+python3 -IB tools/client_handoff.py --check "$archive" &&
+  tar -xzf "$archive" -C "$app" &&
+  python3 -IB tools/client_handoff.py --check-files "$app"
+```
+
+[clients.json](clients.json) 记录完整摘要、上游源码提交和交付回执。
+文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591/tools)逐字节相同。
+核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/tools/ci/client_handoff.py)。
+保留 [MIT 许可](LICENSE) 和源码中的 Unicode 声明。后续更新时成组替换匹配的源码和回执。
+已有操作沿用签发包、原请求与断点。核验失败时使用上一份可信归档，不能为修复安装而重发写入。
 
 ## 离线核验
 
-使用 Python 3.11 或更新版本。默认离线测试和数值参考需要 NumPy。在干净检出目录执行：
+使用 Python 3.11 或更新版本。默认离线测试和数值参考需要 NumPy。客户端测试另需 Git、gzip 和 Node.js（已测 24.18.0）。在干净检出目录执行：
 
 ```sh
 python3 -m venv .venv
@@ -77,7 +116,7 @@ echo '{"input":"blue car","reference":"blue auto","meteor_work_budget":285}' | p
 ## 来源与接口
 
 首批六个工具源自 [Qwen4-Thor 提交 c516bb6](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c516bb6a975e5ba11d0ab74e58750048b2281da0/tools)，
-沿用 [MIT 许可](LICENSE)，现由本仓独立维护。客户端只使用回环地址上的
+沿用 [MIT 许可](LICENSE)，现由本仓独立维护。负载工具只使用回环地址上的
 `/v1/chat/completions` HTTP 接口。
 
 ## 重建正则表达式的 Unicode 数据
