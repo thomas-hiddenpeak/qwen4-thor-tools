@@ -71,6 +71,8 @@ def check_rows(rows, boundary):
     require(len(rows) == len(CAPACITIES) and all(
         boundary <= len(row) <= cap - OUTPUT_TOKENS
         for row, cap in zip(rows, CAPACITIES)), "Invalid agent input size")
+    # Only the main request writes a seed. It needs an uncached suffix.
+    require(len(rows[0]) > boundary, "Cache seed needs an uncached token")
     require(all(row[:boundary] == rows[0][:boundary] for row in rows),
             "Shared text did not produce the required exact token prefix")
 
@@ -142,13 +144,13 @@ def chat(base_url, directory, label, prompt, session_id, scope, boundary=0):
 
 def run(directory, base_url):
     state = json.loads((directory / "state.json").read_text())
-    tok = tokenizer(Path(state["model_dir"]))
     agents, scope, boundary = state["agents"], state["prefix_cache_scope"], state["boundary"]
-    require(len(agents) == 4 and len({a["session_id"] for a in agents}) == 4,
-            "Four separate agent sessions required")
-    require(all(len(v) == 64 and all(c in "0123456789abcdef" for c in v)
-                for v in [scope, *(a["session_id"] for a in agents)]),
+    sessions = [a["session_id"] for a in agents]
+    require(all(isinstance(v, str) and len(v) == 64 and
+                all(c in "0123456789abcdef" for c in v) for v in [scope, *sessions]),
             "Invalid group or session identity")
+    require(len(sessions) == 4 and len(set(sessions)) == 4,
+            "Four separate agent sessions required")
     prompts = []
     for i, agent in enumerate(agents):
         name = f"agent-{i}.prompt.txt"
@@ -158,9 +160,11 @@ def run(directory, base_url):
     for agent, prompt in zip(agents, prompts):
         if digest(prompt) != agent["prompt_sha256"]:
             raise ValueError("Prompt changed after preparation; prepare a new group")
+    tok = tokenizer(Path(state["model_dir"]))
     rows = [ids(tok, prompt) for prompt in prompts]
     check_rows(rows, boundary)
-    require(all(digest(json.dumps(row)) == agent["token_ids_sha256"]
+    require(all(len(row) == agent["input_tokens"] and
+                digest(json.dumps(row)) == agent["token_ids_sha256"]
                 for row, agent in zip(rows, agents)), "Tokenizer output changed")
     # Do not silently replay partially completed requests after an error.
     with (directory / "run-started.json").open("x") as marker:

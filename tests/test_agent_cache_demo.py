@@ -118,6 +118,9 @@ class Cache(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Prompt changed"):
             demo.run(self.out, self.url)
         state = self.read("state")
+        demo.save(self.out / "state.json", dict(state, prefix_cache_scope=["a"] * 64))
+        with self.assertRaisesRegex(ValueError, "Invalid group or session"):
+            demo.run(self.out, self.url)
         state["agents"][1]["session_id"] = state["agents"][0]["session_id"]
         demo.save(self.out / "state.json", state)
         with self.assertRaisesRegex(ValueError, "separate agent sessions"):
@@ -127,7 +130,10 @@ class Cache(unittest.TestCase):
 
     def test_exact_token_prefix_and_slot_boundary(self):
         row = [1] * 8192
-        demo.check_rows([row] * 4, 8192)
+        seed = row + [0]
+        demo.check_rows([seed, row, row, row], 8192)
+        with self.assertRaisesRegex(ProtocolError, "uncached token"):
+            demo.check_rows([row] * 4, 8192)
         for bad in (row[:-1], row[:-1] + [0], [1] * (65536 - 512 + 1)):
             with self.assertRaises(ProtocolError):
-                demo.check_rows([row, row, row, bad], 8192)
+                demo.check_rows([seed, row, row, bad], 8192)
