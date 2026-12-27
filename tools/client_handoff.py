@@ -38,7 +38,16 @@ TITLE = tuple(dict.fromkeys(READER + FOLLOWUP + (
     'tools/examples/response_project_title.py',
     'tools/examples/js/response_project_title.mjs',
 )))
+LOOKUP = READER + (
+    'tools/examples/project_records.py',
+    'tools/examples/response_project_receipt.py',
+    'tools/examples/js/response_project_receipt.mjs',
+    'tools/examples/js/response_project_store.py',
+    'tools/project_tasks/errors.py',
+    'tools/project_tasks/store.py',
+)
 PACKAGES = {
+    'lookup': ('q4t-release-lookup.tar.gz', LOOKUP),
     'reader': ('q4t-chat-responses-handoff.tar.gz', READER),
     'followup': ('q4t-responses-tool-followup.tar.gz', FOLLOWUP),
     'title': ('q4t-responses-project-title.tar.gz', TITLE),
@@ -142,7 +151,8 @@ def run(root, profile, *, check=None, check_files=None):
     filename, paths = PACKAGES[profile]
     sources = {path: record['files'][path] for path in paths}
     digest = record['archives'][profile]['sha256']
-    if (set(record['files']) != set(TITLE)
+    if (set(record['files']) != set(TITLE).union(LOOKUP)
+            or set(record['archives']) != set(PACKAGES)
             or any(not re.fullmatch('[0-9a-f]{64}', h) for h in (digest, *sources.values()))):
         raise ValueError('Invalid committed client manifest')
     result = dict(commit=commit, engine_source=record['engine_source'], profile=profile,
@@ -169,6 +179,7 @@ def main():
     profiles = parser.add_mutually_exclusive_group()
     profiles.add_argument('--tool-followup', dest='profile', action='store_const', const='followup')
     profiles.add_argument('--project-title', dest='profile', action='store_const', const='title')
+    profiles.add_argument('--release-lookup', dest='profile', action='store_const', const='lookup')
     parser.set_defaults(profile='reader')
     actions = parser.add_mutually_exclusive_group(required=True)
     actions.add_argument('--build', action='store_true', help='Write under build/clients/<sha256>/')

@@ -13,6 +13,13 @@
     "title": {
       "receipt": "docs/evidence/serve-response-cache-title-20261228/readback.json",
       "sha256": "9cda3453edf684a107fa2aca442eb3c5eea7a8e51e528e8a7a4aa81ce3b955f3"
+    },
+    "lookup": {
+      "upstream_before_extraction": {
+        "tools/project_tasks/store.py": "eee1356e67ab93b59860f679050cd77ddea13d49588fefc2e25099fb2d33f99a",
+        "tools/project_tasks/errors.py": "dc74cafd2a5263c8a819dbcd79100f74086ae7a64975da100a0b371e374ae163"
+      },
+      "sha256": "e1407c7955b2b36f8bffdec5a11cb12a6d25d0f03297d3e72ff749b7691f7057"
     }
   },
   "files": {
@@ -21,8 +28,14 @@
     "tools/examples/deadline_http.py": "257561f023a95daa62ee9238cfcf479ed5de9623e7c1fb452ad863c60c89434b",
     "tools/examples/js/chat_client.mjs": "36aa4f78355f78bb712c1bebfd8193141671250817d398be98d5aefb2c1106f9",
     "tools/examples/js/node_transport.mjs": "603821b214a47a394276a70495f4681d205bd81249dd2693f60115f6991ece18",
+    "tools/examples/js/response_project_receipt.mjs": "737327869fced1ca31cb9ca1dcfc550f09f18fed1e474036e26a2a263d6a5d39",
+    "tools/examples/js/response_project_store.py": "1596dd28ee271303ece7fe42595277ff45e988c5a28669479309bc1d166b79cb",
     "tools/examples/js/response_project_title.mjs": "582c2ecb26b1ed480f1dbd5422f161bebaaa0d1ed7256de431c4f22323efd4b6",
+    "tools/examples/project_records.py": "6389b2ca1f6775fad6d7f7424ae8f7db878c74ee59502324eed188f667b18283",
+    "tools/examples/response_project_receipt.py": "4a0b1569792a03d745f5e78fded99964fc42efca1e055e90eacc842c52266c4c",
     "tools/examples/response_project_title.py": "deea89eb96a69f652e0aa048b1548e97415a7de80cf495dffd8826668ee84582",
+    "tools/project_tasks/errors.py": "b3cf3c7077416cae4357b5544147b3af5d0f7fc08b51b02ef2a75a1cc9612075",
+    "tools/project_tasks/store.py": "465ee6765f86d813741876924ba6c7bb98ce286cd3f66d413d30519d5a81f0ee",
     "tools/serve_responses/stream_client.d.mts": "0bc82e15898dd6a3bad91b75a946b831cf76b5d8bda4c90411900d70a42d3747",
     "tools/serve_responses/stream_client.mjs": "bf5ef56606fcb1f9a4b1f4c994c4d9beba0afecf0762cb2951c987f6526b6bcd",
     "tools/serve_responses/stream_client.py": "cedfd9be8b833767d6d1141d0a41e4805a927b63535cb4a8e27c3bff5a17dcb3",

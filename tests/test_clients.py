@@ -22,7 +22,7 @@ class ClientDeliveryTests(unittest.TestCase):
         cls.record = json.loads(clients.git(ROOT, 'show', cls.commit + ':clients.json'))
 
     def test_exact_archives_and_offline_dispatch(self):
-        for profile, count in [('reader', 8), ('followup', 10), ('title', 16)]:
+        for profile, count in [('reader', 8), ('followup', 10), ('title', 16), ('lookup', 14)]:
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp).resolve()
                 package, paths = clients.PACKAGES[profile]
@@ -49,6 +49,8 @@ class ClientDeliveryTests(unittest.TestCase):
                 self.assertFalse(check['archives_checked'])
                 self.assertEqual(check['expected_archive_sha256'], digest)
                 self.check_readers(app, paths)
+                if profile == 'lookup':
+                    self.check_lookup(app)
                 path.write_bytes(data[:-1])
                 with self.assertRaisesRegex(ValueError, 'SHA-256'):
                     clients.run(ROOT, profile, check=path)
@@ -64,6 +66,12 @@ class ClientDeliveryTests(unittest.TestCase):
                         *(p for p in paths if p.endswith('.py'))], cwd=app, check=True)
         subprocess.run(['node', '--input-type=module', '-e', NODE_READER,
                         *(p for p in paths if p.endswith('.mjs'))], cwd=app, env=clean, check=True)
+
+    def check_lookup(self, app):
+        clean = {k: v for k, v in os.environ.items() if k not in ('NODE_PATH', 'NODE_OPTIONS')}
+        subprocess.run([sys.executable, '-ISB', ROOT / 'tests/lookup_receipts.py'],
+                       cwd=app, check=True)
+        subprocess.run(['node', ROOT / 'tests/lookup_peer.mjs'], cwd=app, env=clean, check=True)
 
     def test_extracted_file_checks(self):
         with tempfile.TemporaryDirectory() as tmp:
