@@ -42,7 +42,8 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591/tools)逐字节相同。
 核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/tools/ci/client_handoff.py)。
 保留 [MIT 许可](LICENSE) 和源码中的 Unicode 声明。后续更新时成组替换匹配的源码和回执。
-已有操作沿用签发包、原请求与断点。核验失败时使用上一份可信归档，不能为修复安装而重发写入。
+已有操作沿用签发包、原请求与断点。核验失败时，从该操作最初的引擎交接记录取回相同 SHA-256 的完整归档。
+不能为修复安装而重发写入。
 
 ## 离线核验
 

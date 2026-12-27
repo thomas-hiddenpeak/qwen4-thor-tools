@@ -54,8 +54,9 @@ byte for byte. The verifier adapts the
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
-If verification fails, use the previous trusted archive. Never replay a write
-to repair an installation.
+If verification fails, obtain the complete archive with the same SHA-256 from
+the original engine handoff for that operation. Never replay a write to repair
+an installation.
 
 ## Offline checks
 
