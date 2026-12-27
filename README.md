@@ -75,8 +75,10 @@ runs on the server.
    checks. Keep the extracted directory at a stable absolute path.
 2. Obtain an approved, public `issued.json` separately. Place it under
    `docs/evidence/<name>/issued.json` relative to that directory. Pin its
-   exact relative path and a SHA-256 from a trusted handoff. Preserve the
-   original bytes. The reader expects the publication header, PASS status and
+   exact relative path and a SHA-256 from a trusted handoff. Use
+   `[A-Za-z0-9_-]+` for `<name>` and 64 lowercase hexadecimal digits for
+   the digest. Preserve the original bytes. The reader expects the
+   publication header, PASS status and
    revision on lines 4–6. The answer identifies that record. Check the live
    service separately if you need its current state.
 3. Run the application from the extracted root with a private `.q4t-work/`
