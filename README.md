@@ -8,7 +8,8 @@ stops, installs or upgrades a model or a service.
 
 ## Chat and Responses clients
 
-Use this repository alone to build the same client archives as the
+Use this repository alone to build a release lookup client or reproduce the
+three client archives from the
 [engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/evidence/serve-response-cache-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
@@ -20,9 +21,10 @@ running service or installed OpenAI SDK.
 | Single-turn Chat and Responses readers | Default | 8 | `6577bd903d69` |
 | Responses tool continuation and write recovery | `--tool-followup` | 10 | `a3163eb3eec0` |
 | Both sets plus project title and citation checks | `--project-title` | 16 | `9cda3453edf6` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `e1407c7955b2` |
 
-The ten-file package excludes Chat helpers. Choose the default or the
-sixteen-file package for stored Chat operations. Keep the whole package and
+The ten-file package excludes Chat helpers. Choose a package with Chat helpers
+for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
 [client contracts](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/SDK_METHOD_COMPATIBILITY.md)
@@ -32,6 +34,7 @@ when supplying a live SDK client.
 python3 -IB tools/client_handoff.py --build
 python3 -IB tools/client_handoff.py --tool-followup --build
 python3 -IB tools/client_handoff.py --project-title --build
+python3 -IB tools/client_handoff.py --release-lookup --build
 ```
 
 Each command reports its archive path under `build/clients/<sha256>/`.
@@ -47,16 +50,57 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 ```
 
 [clients.json](clients.json) records the full digests, upstream source commit
-and delivery receipts. The files match the
+and delivery receipts. The first three packages match the
 [original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591/tools)
 byte for byte. The verifier adapts the
 [engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
-If verification fails, obtain the complete archive with the same SHA-256 from
+For the first three packages, obtain the complete archive with the same SHA-256 from
 the original engine handoff for that operation. Never replay a write to repair
 an installation.
+
+### Recover a two-turn release lookup
+
+Use `--release-lookup` for **new** operations. The archive contains the Chat
+and Responses readers and the project lookup clients. It excludes application
+data, general task administration and the separate write and title helpers.
+Use Linux with Python 3.11 or later on the client machine. The Node client
+starts the included Python receipt worker over private pipes. No such worker
+runs on the server.
+
+1. Verify the archive, extract it into a new private application directory
+   and check the files. Use the same checkout and `--release-lookup` for both
+   checks. Keep the extracted directory at a stable absolute path.
+2. Obtain an approved, public `issued.json` separately. Place it under
+   `docs/evidence/<name>/issued.json` relative to that directory. Pin its
+   exact relative path and a SHA-256 from a trusted handoff. Use
+   `[A-Za-z0-9_-]+` for `<name>` and 64 lowercase hexadecimal digits for
+   the digest. Preserve the original bytes. The reader expects the
+   publication header, PASS status and
+   revision on lines 4–6. The answer identifies that record. Check the live
+   service separately if you need its current state.
+3. Run the application from the extracted root with a private `.q4t-work/`
+   or `build/` parent. Choose a fresh operation path below it and let the
+   client create the directory. Use the matching SDK and the service's
+   creation receipt capabilities as in the
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/d19bdabb869be1f67c48c84fb5efa25a18f8e591/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   The two lookup classes are in `tools/examples/response_project_receipt.py`
+   and `tools/examples/js/response_project_receipt.mjs`.
+
+Call `start` once. After an interruption use `resume` with the original
+directory, identity, record, SDK settings, beta selector and answer format.
+Pass capabilities for remote recovery. Omitting them only checks local proof.
+If the outcome is unresolved, retain the entire directory and reconcile it
+with the service before acting. Never recreate the operation or move an
+in-flight lookup from another checkout. For this package, restore the same
+archive from the original tools commit and retain the original data separately.
+
+The four lookup and record modules match the upstream commit in
+[clients.json](clients.json). The two files under `tools/project_tasks/`
+retain the required private file and locking primitives and two error codes.
+The manifest also records both upstream file digests before extraction.
 
 ## Offline checks
 
