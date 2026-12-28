@@ -16,7 +16,7 @@ from tools.serve_live import fixture_acceptance as fixture
 from tools.serve_realtime import transcription_acceptance as base
 from tools.serve_realtime.ingress_fixture import certificate
 from tools.serve_recovery import profile_acceptance as qualify
-from tools.serve_recovery.bundle import assets
+from tools.serve_recovery.bundle import assets, file_identity
 from tools.serve_service.package import read, require, save, sha
 
 LIMITS = dict(starts=1, ingress_starts=1, websocket_sessions=1, responses=2,
@@ -34,6 +34,44 @@ def current_model_assets(model, previous):
     return current
 
 
+def measured_assets(model, observation):
+    """Check the local inventory against an explicit native preflight.
+
+    The native issuer measures all content again before accepting the trial.
+    This guard only detects drift between measurement and fixture preparation.
+    """
+    def fingerprint(rows):
+        data = json.dumps(rows, sort_keys=True, separators=(',', ':')).encode()
+        return hashlib.sha256(data).hexdigest()
+
+    root = Path(model)
+    require(str(root.resolve(strict=True)) == model and root.is_dir() and
+            observation['format'] == 'q4t-qualification-model-v1' and
+            observation['model_dir'] == model, 'wrong measured model directory')
+    current, metadata = {}, {}
+    for path in root.rglob('*'):
+        require(not path.is_symlink(), 'linked qualification asset')
+        if path.is_dir() or path.suffix not in ('.json', '.bin', '.safetensors', '.tiktoken', '.txt'):
+            continue
+        require(len(current) < 256, 'model asset inventory bound')
+        current[str(path.relative_to(root))] = file_identity(path)
+        if path.parent == root and path.suffix == '.json':
+            metadata[path.name] = sha(path)
+    require({'config.json', 'tokenizer.json', 'tokenizer_config.json',
+             'model.safetensors.index.json'} <= metadata.keys() and
+            any(name.endswith('.safetensors') for name in current) and
+            metadata == observation['model_files'] and
+            observation['inventory'] == dict(
+                format='q4t-model-inventory-v1', model_files=len(metadata),
+                model_assets=len(current), model_assets_sha256=fingerprint(current),
+                model_files_sha256=fingerprint(metadata)), 'measured inventory changed')
+    content = observation['content']
+    require(content['format'] == 'q4t-model-content-v1' and
+            content['files'] == len(current) and
+            re.fullmatch('[0-9a-f]{64}', content['sha256']), 'invalid content receipt')
+    return current
+
+
 DEFAULT_QUALIFICATION = ROOT / 'docs/evidence/serve-live-responses-execution-cpu-20261123/result.json'
 
 
@@ -48,7 +86,8 @@ def sdk_node(plan):
     return str(Path(node).resolve(strict=True))
 
 
-def prepare(out, qualification=DEFAULT_QUALIFICATION, *, protected=None, build=None, previous_fixture=None):
+def prepare(out, qualification=DEFAULT_QUALIFICATION, *, protected=None, build=None,
+            previous_fixture=None, measured_model=None):
     previous = previous_fixture or fixture.WORK / 'fixture-business-01'
     require(read(previous / 'acceptance.json')['observation']['fixture']['source_equal'], 'prior native WSS qualification')
     plan = read(previous / 'plan.json')
@@ -63,7 +102,12 @@ def prepare(out, qualification=DEFAULT_QUALIFICATION, *, protected=None, build=N
     if protected is not None:
         require(set(protected) == set(plan['protected']), 'protected deployment file set')
         plan['protected'] = protected
-    plan['model_assets'] = current_model_assets(plan['model'], plan['model_assets'])
+    if measured_model is None:
+        plan['model_assets'] = current_model_assets(plan['model'], plan['model_assets'])
+    else:
+        plan['model_assets'] = measured_assets(measured_model['model_dir'], measured_model)
+        plan['model'] = measured_model['model_dir']
+        plan['model_content'] = measured_model['content']
     verified = read(qualification)
     require(sha(plan['binary']) == verified['engine_sha256'] and
             sha(plan['ingress']) == verified['ingress_sha256'], 'qualified native binaries required')

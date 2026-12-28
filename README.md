@@ -83,6 +83,11 @@ checks both program selections and the recovery ledger across the move and
 return, and checks the Thor lease and Chat results before and after an isolated
 model failure. It neither approves a location nor registers a release.
 
+For a fresh Live trial, pass the native preflight record as `measured_model`
+to `tools.serve_live.profile_acceptance.prepare_profiles`. The fixture checks
+the selected directory, metadata and local file identities. The native packager
+must still verify the full checkpoint. Legacy trials keep their sidecar checks.
+
 ### Check the CPU contract build
 
 In the paired workspace, run

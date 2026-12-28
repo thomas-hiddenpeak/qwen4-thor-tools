@@ -63,6 +63,10 @@ git -C .q4t-work/qa rev-parse HEAD HEAD^
 离线从逐文件摘要复算模型身份，核对迁出和迁回时的两个程序版本与恢复账本，
 再检查 Thor 租约及隔离实例模型故障前后的 Chat 回答。此检查不核准位置，也不登记发行包。
 
+为新的 Live 验收准备输入时，将原生预检记录通过 `measured_model` 传给
+`tools.serve_live.profile_acceptance.prepare_profiles`。夹具核对所选目录、
+元数据和本机文件身份。原生封包工具仍须复核整个检查点。旧版验收保留旁路文件检查。
+
 ### 核对 CPU 合同构建
 
 在配套工作区使用 CMake 3.25 或更新版本运行
