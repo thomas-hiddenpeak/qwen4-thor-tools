@@ -21,7 +21,7 @@
 
 十文件包不含 Chat 辅助模块。已存 Chat 操作请选择包含 Chat 辅助模块的包。
 使用完整归档并保留原始相对路径。包内包含 Python 模块、Node ES 模块和 Responses 的
-TypeScript 类型声明。接入实际 SDK 时参阅[客户端合同](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/52a3c84ea10231b3801e279a697263132366534b/docs/SDK_METHOD_COMPATIBILITY.md)。
+TypeScript 类型声明。接入实际 SDK 时参阅[客户端合同](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/dbec8a7d0f772bec864edc97759ec971aa5841f3/docs/SDK_METHOD_COMPATIBILITY.md#核对-responses-工具结果中的媒体)。
 
 ```sh
 python3 -IB tools/client_handoff.py --build

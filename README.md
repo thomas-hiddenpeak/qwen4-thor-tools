@@ -27,7 +27,7 @@ The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[client contracts](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/52a3c84ea10231b3801e279a697263132366534b/docs/SDK_METHOD_COMPATIBILITY.md)
+[client contracts](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/dbec8a7d0f772bec864edc97759ec971aa5841f3/docs/SDK_METHOD_COMPATIBILITY.md#核对-responses-工具结果中的媒体)
 when supplying a live SDK client.
 
 ```sh

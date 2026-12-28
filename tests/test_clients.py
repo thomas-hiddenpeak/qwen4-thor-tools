@@ -148,8 +148,9 @@ for beta in (False, True):
     cursor = ResponseStreamCursor('resp_a', 2)
     sdk = Mock()
     try:
-        resume_stored_response(sdk, body, cursor=cursor, beta=beta)
-    except ResponseStreamProtocolError:
+        resume_stored_response(sdk, dict(body, stream=True), cursor=cursor, beta=beta)
+    except ResponseStreamProtocolError as error:
+        assert 'Invalid tool result content' in str(error), str(error)
         assert not sdk.mock_calls and cursor.sequence_number == 2 and not cursor.terminal
     else:
         raise AssertionError('Resumed with invalid media')
@@ -173,7 +174,8 @@ assert.throws(() => responseClientCalls(answer,{request:body}),ResponseStreamPro
 for (const beta of [false,true]) {
   const cursor = new ResponseStreamCursor('resp_a',2);
   const sdk = new Proxy({}, {get(){throw Error('unexpected SDK access');}});
-  await assert.rejects(resumeStoredResponse(sdk,body,{cursor,beta}),ResponseStreamProtocolError);
+  await assert.rejects(resumeStoredResponse(sdk,{...body, stream:true},{cursor,beta}),
+    error => error instanceof ResponseStreamProtocolError && /Invalid tool result content/.test(error.message));
   assert.deepEqual([cursor.sequence_number,cursor.terminal],[2,false]);
 }
 """
