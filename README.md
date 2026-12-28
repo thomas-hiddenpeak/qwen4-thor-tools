@@ -111,7 +111,9 @@ conversation snapshots, sealed history and returned results. A posted
 screenshot needs a source. A retained screenshot may already have its URL
 hidden. If a stream contains conflicting sources or a finished tool
 result omits `output`, the client keeps the last confirmed cursor and
-stops without a fallback request. An unfinished notice can still be recovered.
+stops without a fallback request. An `added` event marked `in_progress`
+still permits a fallback lookup. The client checks the returned item
+against the observed event and rejects changes to its contents.
 
 With the [previous packages](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/7b1ddedee2992af6b7d4cc32b6d9808d4c1cc2cb/clients.json),
 verify these inputs in the application before acting. Keep unresolved
