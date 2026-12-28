@@ -133,6 +133,24 @@ else:
     raise AssertionError('Released a tool without its requested cache key')
 from unittest.mock import Mock
 from tools.serve_responses.stream_client import resume_stored_response, ResponseStreamCursor
+picture = dict(role='user', content=[dict(type='input_image', file_id='f', detail='auto')])
+pair = dict(input=[picture, picture], tools=request['tools'], image={})
+enabled = dict(context_compression='enabled')
+assert response_client_calls(dict(reply, image=enabled), request=pair) == [call]
+for bad in (reply, dict(reply, image=None), dict(reply, image=dict(context_compression='disabled'))):
+    try:
+        response_client_calls(bad, request=pair)
+    except ResponseStreamProtocolError as error:
+        assert 'image' in str(error)
+    else:
+        raise AssertionError('Released a tool despite a conflicting image policy')
+partial = dict(input=pair['input'], tools=request['tools'], previous_response_id='prev')
+try:
+    response_client_calls(dict(reply, previous_response_id='prev'), request=partial)
+except ResponseStreamProtocolError as error:
+    assert 'image' in str(error)
+else:
+    raise AssertionError('Two confirmed images require an effective policy')
 old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f', detail='auto')])
 body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
 answer = dict(reply, previous_response_id='prev')
@@ -195,6 +213,15 @@ const reply = {object:'response', id:'resp_a', status:'completed', output:[call]
 const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};
 assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
 assert.throws(() => responseClientCalls(reply, {request}), /cache key/);
+const picture = {role:'user',content:[{type:'input_image',file_id:'f',detail:'auto'}]};
+const pair = {input:[picture,picture],tools:request.tools,image:{}};
+const enabled = {context_compression:'enabled'};
+assert.deepEqual(responseClientCalls({...reply,image:enabled},{request:pair}),[call]);
+for (const bad of [reply,{...reply,image:null},{...reply,image:{context_compression:'disabled'}}]) {
+  assert.throws(() => responseClientCalls(bad,{request:pair}),/image/);
+}
+const partial = {input:pair.input,tools:request.tools,previous_response_id:'prev'};
+assert.throws(() => responseClientCalls({...reply,previous_response_id:'prev'},{request:partial}),/image/);
 const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f',detail:'auto'}]};
 const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
 const answer = {...reply,previous_response_id:'prev'};
