@@ -174,6 +174,36 @@ def verify_output_limit():
     last['response']['max_output_tokens'] = 48
     assert read_response_terminal([last], cursor=saved)['output'] == [call]
 verify_output_limit()
+def verify_poll_receipt():
+    from unittest.mock import Mock
+    from tools.serve_responses.stream_client import ResponsePending, retrieve_stored_response
+    auth = dict(scope='poll',key=b'p'*32)
+    client = Mock()
+    get = client.with_options.return_value.responses.retrieve
+    metadata = {'10':'b','2':'a','\ue000':'last','😀':'first'}
+    body = dict(input='private record', background=True, stream=True, store=True,
+                temperature=1e-5, metadata=metadata)
+    progress = dict(object='response', id='resp_poll', status='queued', background=True,
+                    output=[], store=True, temperature=1e-5, metadata=metadata, max_output_tokens=48)
+    get.return_value = progress
+    try:
+        retrieve_stored_response(client, body, response_id='resp_poll')
+    except ResponsePending as notice:
+        token = notice.checkpoint(**auth)
+    else:
+        raise AssertionError('expected a pending receipt')
+    assert token.startswith('q4t_rp1.')
+    assert token.split('.')[2] == '9c45fc3ba134d0e87c91335f9939180ae6e4a96ba42342a81d6add65590f3dce'
+    saved = ResponsePending.from_checkpoint(token, response_id='resp_poll', **auth)
+    get.return_value = dict(progress, status='completed', max_output_tokens=49)
+    try:
+        retrieve_stored_response(client, body, response_id='resp_poll', pending=saved)
+    except ResponseStreamProtocolError as error:
+        assert 'accepted output limit' in str(error)
+    else:
+        raise AssertionError('changed budget reached the caller')
+    assert get.call_count == 2 and saved.checkpoint(**auth) == token
+verify_poll_receipt()
 initial = ResponseStreamCursor()
 invalid_end = dict(type='response.completed', sequence_number=0, response=dict(
     object='response', status='completed', id='resp_wrong', output=[], tool_usage=None))
@@ -412,6 +442,28 @@ for (const bad of [null,{...report,web_search:{num_requests:-1}},{...report,imag
   assert.equal(saved.checkpoint(auth),token);
   last.response.max_output_tokens = 48;
   assert.deepEqual((await readResponseTerminal([last],{cursor:saved})).output,[call]);
+}
+import {ResponsePending, retrieveStoredResponse} from './tools/serve_responses/stream_client.mjs';
+{
+  const auth = {scope:'poll',key:Buffer.alloc(32,'p')}, responseId = 'resp_poll';
+  const metadata = {'2':'a','10':'b','😀':'first','\ue000':'last'};
+  const body = {input:'private record',background:true,stream:true,store:true,temperature:0.00001,metadata};
+  let sends = 0;
+  const client = {responses:{retrieve:async () => ({
+    object:'response',id:responseId,status:++sends === 1 ? 'queued' : 'completed',
+    background:true,store:true,temperature:0.00001,metadata,output:[],max_output_tokens:sends === 1 ? 48 : 49
+  })}};
+  let token;
+  await assert.rejects(retrieveStoredResponse(client,body,{responseId}),error => {
+    assert.ok(error instanceof ResponsePending);
+    token = error.checkpoint(auth);
+    return token.startsWith('q4t_rp1.');
+  });
+  assert.equal(token.split('.')[2],'9c45fc3ba134d0e87c91335f9939180ae6e4a96ba42342a81d6add65590f3dce');
+  const pending = ResponsePending.fromCheckpoint(token,{...auth,responseId});
+  await assert.rejects(retrieveStoredResponse(client,body,{responseId,pending}),/accepted output limit/);
+  assert.equal(pending.checkpoint(auth),token);
+  assert.equal(sends,2);
 }
 const initial = new ResponseStreamCursor();
 const invalidEnd = {type:'response.completed',sequence_number:0,
