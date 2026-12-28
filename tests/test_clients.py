@@ -141,6 +141,13 @@ request = dict(input='Q', tools=[dict(type='function', name='lookup')], prompt_c
 assert response_client_calls(dict(reply, prompt_cache_key='project'), request=request) == [call]
 window = dict(input='Q', tools=request['tools'], background_options=dict(completion_window='2h'))
 assert response_client_calls(dict(reply, background=True), request=dict(window, background=True)) == [call]
+try:
+    response_client_calls(dict(reply, background=True, service_tier='priority'),
+                          request=dict(background_options=window['background_options']))
+except ResponseStreamProtocolError:
+    pass
+else:
+    raise AssertionError('Released a tool with an inconsistent tier')
 for invalid in (window, dict(window, background=True, stream=True), dict(window, background_options=None)):
     try:
         response_client_calls(reply, request=invalid)
@@ -315,6 +322,8 @@ const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cach
 assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
 const windowRequest = {input:'Q',tools:request.tools,background_options:{completion_window:'8h'}};
 assert.deepEqual(responseClientCalls({...reply,background:true},{request:{...windowRequest,background:true}}),[call]);
+assert.throws(() => responseClientCalls({...reply,background:true,service_tier:'priority'},
+  {request:{background_options:windowRequest.background_options}}),ResponseStreamProtocolError);
 for (const invalid of [windowRequest,{...windowRequest,background:true,stream:true},{...windowRequest,background_options:null}])
   assert.throws(() => responseClientCalls(reply,{request:invalid}),ResponseStreamProtocolError);
 assert.throws(() => responseClientCalls(reply, {request}), /cache key/);
