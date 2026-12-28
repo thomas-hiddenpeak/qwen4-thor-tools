@@ -56,6 +56,13 @@ git -C .q4t-work/qa rev-parse HEAD HEAD^
 离线核对两种权重布局的 CPU 用例、Thor 租约、普通解码与投机解码、工具回填、
 流式终态和资源释放记录。核对时无需 GPU 或模型文件。
 
+### 核对模型迁移与故障恢复
+
+在[引擎 #1723](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1723) 的配套工作区运行
+`python3 -IB docs/evidence/managed-model-binding-20261229/verify.py`。
+离线从逐文件摘要复算模型身份，核对迁出和迁回时的两个程序版本与恢复账本，
+再检查 Thor 租约及隔离实例模型故障前后的 Chat 回答。此检查不核准位置，也不登记发行包。
+
 ### 核对 CPU 合同构建
 
 在配套工作区使用 CMake 3.25 或更新版本运行

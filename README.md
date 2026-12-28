@@ -74,6 +74,15 @@ It checks recorded CPU tests, Thor leases, ordinary and speculative decoding,
 the tool round trip, streaming completion and resource release for the two
 checkpoint layouts. The offline check needs no GPU or model files.
 
+### Check model relocation and recovery
+
+In the paired workspace for [engine #1723](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1723),
+run `python3 -IB docs/evidence/managed-model-binding-20261229/verify.py`.
+The offline check recomputes the model identity from the recorded file digests,
+checks both program selections and the recovery ledger across the move and
+return, and checks the Thor lease and Chat results before and after an isolated
+model failure. It neither approves a location nor registers a release.
+
 ### Check the CPU contract build
 
 In the paired workspace, run
