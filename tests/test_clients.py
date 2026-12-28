@@ -133,7 +133,7 @@ else:
     raise AssertionError('Released a tool without its requested cache key')
 from unittest.mock import Mock
 from tools.serve_responses.stream_client import resume_stored_response, ResponseStreamCursor
-old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f')])
+old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f', detail='auto')])
 body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
 answer = dict(reply, previous_response_id='prev')
 assert response_client_calls(answer, request=body) == [call]
@@ -187,7 +187,7 @@ const reply = {object:'response', id:'resp_a', status:'completed', output:[call]
 const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};
 assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
 assert.throws(() => responseClientCalls(reply, {request}), /cache key/);
-const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f'}]};
+const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f',detail:'auto'}]};
 const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
 const answer = {...reply,previous_response_id:'prev'};
 assert.deepEqual(responseClientCalls(answer,{request:body}),[call]);
