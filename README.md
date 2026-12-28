@@ -10,7 +10,7 @@ stops, installs or upgrades a model or a service.
 
 Use this repository alone to build a release lookup client or reproduce the
 three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/evidence/serve-response-cache-20261228/README.md).
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/52a3c84ea10231b3801e279a697263132366534b/docs/evidence/serve-result-media-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -18,16 +18,16 @@ running service or installed OpenAI SDK.
 
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
-| Single-turn Chat and Responses readers | Default | 8 | `6577bd903d69` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `a3163eb3eec0` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `9cda3453edf6` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `e1407c7955b2` |
+| Single-turn Chat and Responses readers | Default | 8 | `cb9503a5be9b` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `692b47c0f65d` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `945d76b27e14` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `8767323cd7a5` |
 
 The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[client contracts](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/docs/SDK_METHOD_COMPATIBILITY.md)
+[client contracts](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/52a3c84ea10231b3801e279a697263132366534b/docs/SDK_METHOD_COMPATIBILITY.md)
 when supplying a live SDK client.
 
 ```sh
@@ -51,9 +51,9 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d19bdabb869be1f67c48c84fb5efa25a18f8e591/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/3540932da73fae291e451dec0d5a8290212232d4/tools)
 byte for byte. The verifier adapts the
-[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/5142a8df03fba5df7e3997da1a02a132a0acb1f6/tools/ci/client_handoff.py).
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/52a3c84ea10231b3801e279a697263132366534b/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
@@ -85,7 +85,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/d19bdabb869be1f67c48c84fb5efa25a18f8e591/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/3540932da73fae291e451dec0d5a8290212232d4/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
@@ -101,6 +101,14 @@ The four lookup and record modules match the upstream commit in
 [clients.json](clients.json). The two files under `tools/project_tasks/`
 retain the required private file and locking primitives and two error codes.
 The manifest also records both upstream file digests before extraction.
+
+For a new Responses operation, keep the complete original request. Each
+image or file in a function or custom tool result needs one effective
+source. A redacted URL alone cannot identify an image. The readers reject
+invalid results before dispatch, lookup, cancellation or resume. Raw tool
+text stays opaque. With the [previous packages](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/d80bb6ffda73ddfd45906fdeb95eb425a16e02c1/clients.json),
+verify these inputs in the application before acting. Keep unresolved
+operations on their issuing client with the original keys and checkpoints.
 
 ## Project queries, journal inspection and Files
 
