@@ -70,7 +70,10 @@ def prepare(out, selection, *, discovery_build=None, previous_profiles=None):
 def prepare_profiles(out, envelope, selected, expected, ingress_sha256, *,
                      discovery_change=None, beta_change=None, agent_change=None,
                      protected=None, build=None, installed_workers=None,
-                     previous_fixture=None, selected_manifest=None):
+                     previous_fixture=None, selected_manifest=None, measured_model=None):
+    if measured_model is not None:
+        pkg.require(measured_model['model_dir'] == selected['model_dir'],
+                    'selected engine and measured model differ')
     pkg.require(not out.exists(), 'fresh stage required')
     out.mkdir(mode=0o700, parents=True)
     state = out/'state'
@@ -86,7 +89,8 @@ def prepare_profiles(out, envelope, selected, expected, ingress_sha256, *,
             ports.append(sock.getsockname()[1])
     for index, name in enumerate(PROFILES):
         phase = out/name
-        live.prepare(phase, receipt, protected=protected, build=build, previous_fixture=previous_fixture)
+        live.prepare(phase, receipt, protected=protected, build=build,
+                     previous_fixture=previous_fixture, measured_model=measured_model)
         plan = pkg.read(phase/'plan.json')
         plan['port'], plan['operations_port'], plan['public_port'] = ports[3*index:3*index+3]
         workers.Stage.prepare_fixture(phase, plan, installed_workers, qualified=expected)

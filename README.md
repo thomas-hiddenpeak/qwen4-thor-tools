@@ -83,6 +83,18 @@ checks both program selections and the recovery ledger across the move and
 return, and checks the Thor lease and Chat results before and after an isolated
 model failure. It neither approves a location nor registers a release.
 
+For a fresh Live trial, pass the native preflight record as `measured_model`
+to `tools.serve_live.profile_acceptance.prepare_profiles`. The fixture checks
+the selected directory, metadata and local file identities. The native packager
+must still verify the full checkpoint. Legacy trials keep their sidecar checks.
+
+In the paired engine revision, run
+`python3 -IB docs/evidence/nvfp4-managed-20261229/verify.py` to check
+the standard NVFP4 package evidence. The separate
+`docs/evidence/nvfp4-device-20261229/verify.py` needs the later device
+receipt. Both operate on redacted records. They cannot authorize a package
+or establish what is running now.
+
 ### Check the CPU contract build
 
 In the paired workspace, run

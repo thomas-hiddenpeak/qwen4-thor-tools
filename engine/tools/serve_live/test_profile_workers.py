@@ -95,3 +95,50 @@ class ProfileWorkers(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'engine executable'):
             self.stage()
         self.assertFalse(self.destination.exists())
+
+
+class MeasuredModel(unittest.TestCase):
+    def test_explicit_inventory_is_distinct_from_legacy_qualification(self):
+        import hashlib
+        import json
+        from tools.serve_live import responses_acceptance as live
+        from tools.serve_recovery import bundle
+        from tools.serve_recovery.ledger import LedgerError
+
+        def digest(rows):
+            data = json.dumps(rows, sort_keys=True, separators=(',', ':')).encode()
+            return hashlib.sha256(data).hexdigest()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            for name in ('config.json', 'tokenizer.json', 'tokenizer_config.json',
+                         'model.safetensors.index.json', 'model.safetensors'):
+                (root/name).write_bytes(b'{}')
+            files = {p.name: package.sha(p) for p in root.iterdir()}
+            metadata = {k: v for k, v in files.items() if k.endswith('.json')}
+            assets = {p.name: bundle.file_identity(p) for p in root.iterdir()}
+            receipt = dict(format='q4t-qualification-model-v1', model_dir=str(root),
+                           inventory=dict(format='q4t-model-inventory-v1',
+                                          model_files=len(metadata), model_assets=len(files),
+                                          model_files_sha256=digest(metadata),
+                                          model_assets_sha256=digest(assets)),
+                           model_files=metadata, content=dict(format='q4t-model-content-v1',
+                                                             files=len(files), sha256=digest(files)))
+            self.assertEqual(live.measured_assets(str(root), receipt), assets)
+            with self.assertRaisesRegex(LedgerError, 'incomplete native model'):
+                live.current_model_assets(str(root), assets)
+            for bad in (dict(model_dir=str(root.parent)), dict(model_files={}),
+                        dict(content=dict(receipt['content'], files=1)),
+                        dict(inventory=dict(receipt['inventory'], model_assets_sha256='0'*64))):
+                with self.assertRaises(RuntimeError):
+                    live.measured_assets(str(root), {**receipt, **bad})
+            (root/'other.bin').write_bytes(b'x')
+            with self.assertRaises(RuntimeError):
+                live.measured_assets(str(root), receipt)
+            (root/'other.bin').unlink()
+            (root/'model.safetensors').write_bytes(b'xxxx')
+            with self.assertRaises(RuntimeError):
+                live.measured_assets(str(root), receipt)
+            (root/'link').symlink_to(root, target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError, 'linked'):
+                live.measured_assets(str(root), receipt)
