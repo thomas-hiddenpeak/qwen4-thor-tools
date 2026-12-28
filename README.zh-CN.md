@@ -25,6 +25,12 @@ python3 -ISB tools/recovery.py --method POST --path '/v1/evals/{eval_id}/runs/{r
 9,150 条观测来自离线及实机，需分看 `declaration`、`observed_access` 和 `sources`。
 `newer_*` 指向后续证据，使用新能力前核对实际部署。
 
+`read_after_loss.sdk_access` 是 SDK 提供的 GET 业务入口。使用同版 SDK 和
+`read_after_loss.target` 再查 `GET`，在 `contract.observed_access` 中核对该 GET
+所有记录的实际访问方式。上例 Evals 的业务入口为 `resource`，配对读取实际使用 `sdk_get`。
+`paired_observations` 汇总各入口的相关读取，`total_get_observations` 也包含该 GET 的其他用途。
+如需了解当前状态，用原客户端显式读取一次。
+
 * 丢失确认后，`read_after_loss` 只列能显式查询**当前状态**的 GET。beta 删除须保留
   `?beta=true`，读到 404 也不能确认哪次操作生效。取消后查同一任务并核对状态拼写。
   搜索活动无法重建结果页，再搜可能延长保留期。空值表示本指南没有提供对应建议。

@@ -30,6 +30,14 @@ The 9,150 observations mix offline and device sources. Check `declaration`,
 `observed_access` and `sources` separately. `newer_*` fields point to later
 evidence. Check the actual deployment before using a later capability.
 
+`read_after_loss.sdk_access` describes the GET method exposed by the SDK.
+Look up `read_after_loss.target` with `GET` and the same SDK to see
+`contract.observed_access` across the GET records. For the Evals example
+the business method is `resource` and the paired reads used `sdk_get`.
+`paired_observations` counts the relevant reads across access paths.
+`total_get_observations` also includes unrelated uses of that GET.
+If you need current state, make one explicit read with the original client.
+
 * After a lost reply, `read_after_loss` points only to an explicit GET for
   **current state**. For beta deletion, keep `?beta=true`. Even a 404 cannot
   establish which write took effect. For cancellations check the original
