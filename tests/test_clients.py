@@ -188,8 +188,10 @@ for events in ([prefix[0], dict(prefix[1], item_id='foreign')],
                prefix + [dict(type='response.audio.done', delta=None, sequence_number=2)]):
     position, stored = ResponseStreamCursor(), Mock()
     try:
-        read_response_terminal(events, request=speech, cursor=position, retrieve_stored=stored)
-    except ResponseStreamProtocolError:
+        read_response_terminal(events, request=dict(q4t_audio=speech['q4t_audio']),
+                               cursor=position, retrieve_stored=stored)
+    except ResponseStreamProtocolError as error:
+        assert ('owner' if len(events) == 2 else 'payload on done') in str(error)
         assert not stored.mock_calls and position.sequence_number == 0 and not position.terminal
     else:
         raise AssertionError('Accepted an invalid speech frame')
@@ -320,8 +322,8 @@ for (const frames of [[prefix[0],{...prefix[1],item_id:'foreign'}],
   [...prefix,{type:'response.audio.done',delta:null,sequence_number:2}]]) {
   const position = new ResponseStreamCursor();
   let called = false;
-  await assert.rejects(readResponseTerminal(frames,{cursor:position,request:speech,
-    retrieveStored:() => { called = true; }}),ResponseStreamProtocolError);
+  await assert.rejects(readResponseTerminal(frames,{cursor:position,request:{q4t_audio:speech.q4t_audio},
+    retrieveStored:() => { called = true; }}),frames.length === 2 ? /owner/ : /payload on done/);
   assert.deepEqual([position.sequence_number,position.terminal,called],[0,false,false]);
 }
 const {createHash} = await import('node:crypto');
