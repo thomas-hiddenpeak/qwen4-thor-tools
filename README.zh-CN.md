@@ -100,7 +100,7 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 ```
 
 [clients.json](clients.json) 记录完整摘要、上游源码提交和交付回执。
-前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/cb164bae5df24646e46a19066a7b6edc9300fd21/tools)逐字节相同。
+前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/aa6638fa9e5316abdd69494144e436c1490be3b2/tools)逐字节相同。
 核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/445546faedf9783c286b8d0be704cd6955ead91b/tools/ci/client_handoff.py)。
 保留 [MIT 许可](LICENSE) 和源码中的 Unicode 声明。后续更新时成组替换匹配的源码和回执。
 已有操作沿用签发包、原请求与断点。前三套包可从该操作最初的引擎交接记录取回相同 SHA-256 的完整归档。
@@ -121,7 +121,7 @@ Python 收据程序，服务端无需运行该程序。
    保留原始字节。读取器要求第 4 至 6 行依次为 publication 开头、PASS 状态和版本号。
    回答对应这份记录。如需确认服务当前状态，请另行检查。
 3. 从解包根目录运行应用，准备私有父目录 `.q4t-work/` 或 `build/`。在其下选择未占用的操作路径，
-   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cb164bae5df24646e46a19066a7b6edc9300fd21/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
+   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/aa6638fa9e5316abdd69494144e436c1490be3b2/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
    配置匹配的 SDK 和服务的创建回执能力。两个查询类位于
    `tools/examples/response_project_receipt.py` 与 `tools/examples/js/response_project_receipt.mjs`。
 
@@ -156,7 +156,7 @@ Python 可放在 `extra_body`，Node 放在请求体。声音还可用只含 `id
 待完成的回包不能含语音回执。续读的 PCM 按 Base64 四字符边界匹配。
 开始朗读后不能追加正文。即使取消，也要核对已见转录和保留的正文。
 
-沿用[前版包](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/6a73593abeea3ca2616de82ff7e024fa52c90b4d/clients.json)时，应用须自行核对语音选项、音频事件归属、PCM 边界和转录。
+沿用[未含语音检查的旧包](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/6a73593abeea3ca2616de82ff7e024fa52c90b4d/clients.json)时，应用须自行核对语音选项、音频事件归属、PCM 边界和转录。
 未决操作保留签发客户端、原键和断点。
 
 ## 项目查询、日志对账与文件分页

@@ -130,7 +130,7 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/cb164bae5df24646e46a19066a7b6edc9300fd21/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/aa6638fa9e5316abdd69494144e436c1490be3b2/tools)
 byte for byte. The verifier adapts the
 [engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/445546faedf9783c286b8d0be704cd6955ead91b/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
@@ -164,7 +164,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cb164bae5df24646e46a19066a7b6edc9300fd21/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/aa6638fa9e5316abdd69494144e436c1490be3b2/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
@@ -221,7 +221,7 @@ A pending response cannot carry speech. Match resumed PCM at Base64
 quartet boundaries. Reject text added after speech begins or a transcript
 that differs from the retained answer, even after cancellation.
 
-With the [previous packages](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/6a73593abeea3ca2616de82ff7e024fa52c90b4d/clients.json),
+With the [older packages without speech checks](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/6a73593abeea3ca2616de82ff7e024fa52c90b4d/clients.json),
 verify speech options, audio event ownership, PCM framing and the transcript in the application. Keep unresolved
 operations on their issuing client with the original keys and checkpoints.
 
