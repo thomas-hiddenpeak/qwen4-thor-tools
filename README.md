@@ -10,7 +10,7 @@ stops, installs or upgrades a model or a service.
 
 Use this repository alone to build a release lookup client or reproduce the
 three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8e407ede859c5afa0f11a57d96f23b155203232a/docs/evidence/serve-speech-contract-20261228/README.md).
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8f21a5f34d52e7229533e321c7829439fb340e37/docs/evidence/serve-speech-contract-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -18,16 +18,16 @@ running service or installed OpenAI SDK.
 
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
-| Single-turn Chat and Responses readers | Default | 8 | `1351ce8b4c9f` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `ce1a70e8652e` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `3194ad8f22af` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `a3a8e7ef9a4c` |
+| Single-turn Chat and Responses readers | Default | 8 | `daf194530895` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `f13ed60bc591` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `b69f6356d762` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `053b68f09fa4` |
 
 The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8e407ede859c5afa0f11a57d96f23b155203232a/docs/evidence/serve-speech-contract-20261228/README.md#恢复前检查)
+[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8f21a5f34d52e7229533e321c7829439fb340e37/docs/evidence/serve-speech-contract-20261228/README.md#恢复前检查)
 when supplying a live SDK client.
 
 ```sh
@@ -51,9 +51,9 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/aa6364743b495056a40be670ceb6e632075f1468/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/cb164bae5df24646e46a19066a7b6edc9300fd21/tools)
 byte for byte. The verifier adapts the
-[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8e407ede859c5afa0f11a57d96f23b155203232a/tools/ci/client_handoff.py).
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8f21a5f34d52e7229533e321c7829439fb340e37/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
@@ -85,7 +85,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/aa6364743b495056a40be670ceb6e632075f1468/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cb164bae5df24646e46a19066a7b6edc9300fd21/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 

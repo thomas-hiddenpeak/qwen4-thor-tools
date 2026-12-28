@@ -210,6 +210,23 @@ for data, valid in [('AAQIDAAA', False), ('AAQIDAAAAQIDAAAA', True)]:
     else:
         assert valid and read == result
     assert position.sequence_number == 4 and not position.terminal
+from types import SimpleNamespace
+tool_only = SimpleNamespace(**reply, model_fields_set=set(reply), model_extra={})
+assert response_client_calls(tool_only, request=speech) == [call]
+tool_only.model_extra['q4t_audio'] = None
+try:
+    response_client_calls(tool_only, request=speech)
+except ResponseStreamProtocolError as error:
+    assert 'speech' in str(error)
+else:
+    raise AssertionError('Accepted a null receipt in SDK extras')
+stored = Mock()
+try:
+    read_response_terminal(prefix, request=speech, retrieve_stored=stored)
+except ResponseStreamProtocolError as error:
+    assert 'open answer' in str(error) and not stored.mock_calls
+else:
+    raise AssertionError('Got speech before the first text delta')
 old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f', detail='auto')])
 body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
 answer = dict(reply, previous_response_id='prev')
@@ -321,6 +338,10 @@ for (const [data,valid] of [['AAQIDAAA',false],['AAQIDAAAAQIDAAAA',true]]) {
   else await assert.rejects(read,ResponseStreamProtocolError);
   assert.deepEqual([position.sequence_number,position.terminal],[4,false]);
 }
+let earlyRead = false;
+await assert.rejects(readResponseTerminal(prefix,{request:speech,
+  retrieveStored:()=>{earlyRead=true;}}),/open answer/);
+assert.equal(earlyRead,false);
 const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f',detail:'auto'}]};
 const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
 const answer = {...reply,previous_response_id:'prev'};
