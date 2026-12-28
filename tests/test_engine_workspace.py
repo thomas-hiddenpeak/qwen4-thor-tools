@@ -21,7 +21,8 @@ class Workspace(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.engine = Path(folder.name).resolve()
+        self.engine = Path(folder.name).resolve() / '.q4t-work' / 'engine'
+        self.engine.mkdir(parents=True)
         self.git('init', '-q')
         self.git('config', 'user.name', 'offline fixture')
         self.git('config', 'user.email', 'offline@example.invalid')
@@ -48,7 +49,8 @@ class Workspace(unittest.TestCase):
             return workspace.compose(self.engine, head, ROOT, self.ref, self.members)
 
     def test_qualification_preserves_original_and_comparison(self):
-        self.assertEqual(len(self.members), 7272)
+        self.assertEqual(len(self.members), 7273)
+        self.assertIn('docs/evidence/serve-cpu-contract-20261228/verify.py', self.members)
         self.assertIn('docs/evidence/serve-paired-stores-20261223/run_reopens_v2.py.txt.gz', self.members)
         base = self.compose(self.base)
         self.assertEqual(self.git('rev-parse', base + '^').decode().strip(), self.base)
@@ -111,11 +113,22 @@ class Workspace(unittest.TestCase):
         self.assertEqual(workspace.git(out, *lock), self.git(*lock))
         self.assertEqual(self.git('status', '--porcelain'), b'?? .q4t-work/\n')
         self.assertFalse((self.engine / 'tools').exists())
-        for target in (out, self.engine / 'wrong'):
+        empty = out.parent / 'empty'
+        empty.mkdir()
+        link = out.parent / 'dangling'
+        link.symlink_to('missing')
+        for target in (out, self.engine / 'wrong', link, out.parent / 'missing/../empty'):
             result = subprocess.run(cmd[:-1] + [str(target)], capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
+            self.assertNotEqual(result.returncode, 0, target)
             self.assertIn('fresh destination', result.stderr)
+        self.assertEqual(list(empty.iterdir()), [])
+        self.assertTrue(link.is_symlink())
         self.git('worktree', 'remove', str(out))
+        external = self.engine.parent / 'separate'
+        run = subprocess.run(cmd[:-1] + [str(external)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(workspace.revision(external, 'HEAD^'), self.base)
+        self.git('worktree', 'remove', str(external))
 
 
 if __name__ == '__main__':

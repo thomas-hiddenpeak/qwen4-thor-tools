@@ -18,6 +18,8 @@ SHA-256、原路径、此仓路径。45 个完全相同的文件直接复用独�
 
 使用 Linux、Python 3.11 或更新版本和 Git。从剥离后的**原生引擎仓**根目录执行，选择全新的输出路径。
 工具仓版本须与引擎工作流完全一致，较新版可能已改动。仅准备检出时需要网络，已有本地提交也可使用。
+输出位于引擎检出目录内时，必须使用该检出目录内的 `.q4t-work/`。
+外置临时盘可以使用自己的 `.q4t-work/` 目录。
 
 ```sh
 pin=$(awk '/repository: thomas-hiddenpeak\/qwen4-thor-tools$/ {getline; print $2}' .github/workflows/change-checks.yml)
@@ -46,6 +48,16 @@ git -C .q4t-work/qa rev-parse HEAD HEAD^
 [当前清单](engine/sources.tsv)跟踪后续经评审的变动。将 `--check` 换成
 `--check-origin --engine /path/to/engine`，还可对照首批迁移 `28d4da614`
 和引擎原件。须在本地保有两仓的原始提交。单用客户端无需检出引擎。
+
+### 核对 CPU 合同构建
+
+在配套工作区使用 CMake 3.25 或更新版本运行
+`python3 -B -m unittest tools.serve_protocol.test_build_probe`。
+检查覆盖脚本与工程两种生成方式、METEOR 编译选项和被改动测试词表的拒绝行为。
+改动 `cmake/ChatProtocolIdentity.cmake` 时，引擎的变更选择器会自动运行此项。
+用 `python3 -IB docs/evidence/serve-cpu-contract-20261228/verify.py`
+核对[引擎 #1710](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1710)
+的 CPU 原始结果。两条命令均不加载模型。
 
 ### 跨仓核对发行输入
 

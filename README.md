@@ -25,6 +25,9 @@ Use Linux, Python 3.11 or newer and Git. From the root of a **native engine**
 checkout after the split, choose a fresh output path. Use the exact tools
 revision in the engine workflow. A newer tools checkout may have different
 files. Fetch only during setup. A local copy with the same commits also works.
+If the output is inside the engine checkout, it must be under a
+`.q4t-work/` directory within that checkout. An external scratch volume
+can use its own `.q4t-work/` directory.
 
 ```sh
 pin=$(awk '/repository: thomas-hiddenpeak\/qwen4-thor-tools$/ {getline; print $2}' .github/workflows/change-checks.yml)
@@ -62,6 +65,17 @@ here. The [current manifest](engine/sources.tsv) tracks later reviewed changes.
 Use `--check-origin --engine /path/to/engine` in place of `--check` to also
 compare the first transfer at `28d4da614` with the original engine objects.
 Keep both original commits locally. Client-only operations need no engine.
+
+### Check the CPU contract build
+
+In the paired workspace, run
+`python3 -B -m unittest tools.serve_protocol.test_build_probe` with CMake 3.25
+or later. This checks script and project generation, the METEOR compile
+option and rejection of an altered test corpus. The engine's change selector
+runs it for edits to `cmake/ChatProtocolIdentity.cmake`.
+For [engine #1710](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1710),
+use `python3 -IB docs/evidence/serve-cpu-contract-20261228/verify.py` to
+check the saved CPU results. Neither command loads a model.
 
 ### Compare release inputs across repositories
 

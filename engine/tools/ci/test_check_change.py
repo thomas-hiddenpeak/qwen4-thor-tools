@@ -461,6 +461,12 @@ class ImpactTests(unittest.TestCase):
         jobs, _, _ = gate.select(['tools/serve_custom_tools/acceptance.py'], self.root)
         self.assertEqual(jobs, [gate.unit_for(suite)])
 
+    def test_protocol_generation_checks_both_modes_and_retains_device_gate(self):
+        source = 'cmake/ChatProtocolIdentity.cmake'
+        jobs, _, needs = gate.select([source], self.root)
+        self.assertIn(gate.unit_for('tools/serve_protocol/test_build_probe.py'), jobs)
+        self.assertEqual(needs, {source: 2})
+
     def test_request_drivers_share_one_build_and_scoped_schema_environment(self):
         paths = list(gate.PROBE_VARIABLES)
         schema = selected_unit.SCHEMA_DRIVERS
