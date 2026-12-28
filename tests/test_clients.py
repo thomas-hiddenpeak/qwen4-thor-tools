@@ -180,9 +180,11 @@ def verify_poll_receipt():
     auth = dict(scope='poll',key=b'p'*32)
     client = Mock()
     get = client.with_options.return_value.responses.retrieve
-    body = dict(input='read', background=True, store=True)
+    metadata = {'10':'b','2':'a','\ue000':'last','😀':'first'}
+    body = dict(input='private record', background=True, stream=True, store=True,
+                temperature=1e-5, metadata=metadata)
     progress = dict(object='response', id='resp_poll', status='queued', background=True,
-                    output=[], store=True, metadata={}, max_output_tokens=48)
+                    output=[], store=True, temperature=1e-5, metadata=metadata, max_output_tokens=48)
     get.return_value = progress
     try:
         retrieve_stored_response(client, body, response_id='resp_poll')
@@ -191,6 +193,7 @@ def verify_poll_receipt():
     else:
         raise AssertionError('expected a pending receipt')
     assert token.startswith('q4t_rp1.')
+    assert token.split('.')[2] == '9c45fc3ba134d0e87c91335f9939180ae6e4a96ba42342a81d6add65590f3dce'
     saved = ResponsePending.from_checkpoint(token, response_id='resp_poll', **auth)
     get.return_value = dict(progress, status='completed', max_output_tokens=49)
     try:
@@ -443,11 +446,12 @@ for (const bad of [null,{...report,web_search:{num_requests:-1}},{...report,imag
 import {ResponsePending, retrieveStoredResponse} from './tools/serve_responses/stream_client.mjs';
 {
   const auth = {scope:'poll',key:Buffer.alloc(32,'p')}, responseId = 'resp_poll';
-  const body = {input:'read',background:true,store:true};
+  const metadata = {'2':'a','10':'b','😀':'first','\ue000':'last'};
+  const body = {input:'private record',background:true,stream:true,store:true,temperature:0.00001,metadata};
   let sends = 0;
   const client = {responses:{retrieve:async () => ({
     object:'response',id:responseId,status:++sends === 1 ? 'queued' : 'completed',
-    background:true,store:true,metadata:{},output:[],max_output_tokens:sends === 1 ? 48 : 49
+    background:true,store:true,temperature:0.00001,metadata,output:[],max_output_tokens:sends === 1 ? 48 : 49
   })}};
   let token;
   await assert.rejects(retrieveStoredResponse(client,body,{responseId}),error => {
@@ -455,6 +459,7 @@ import {ResponsePending, retrieveStoredResponse} from './tools/serve_responses/s
     token = error.checkpoint(auth);
     return token.startsWith('q4t_rp1.');
   });
+  assert.equal(token.split('.')[2],'9c45fc3ba134d0e87c91335f9939180ae6e4a96ba42342a81d6add65590f3dce');
   const pending = ResponsePending.fromCheckpoint(token,{...auth,responseId});
   await assert.rejects(retrieveStoredResponse(client,body,{responseId,pending}),/accepted output limit/);
   assert.equal(pending.checkpoint(auth),token);

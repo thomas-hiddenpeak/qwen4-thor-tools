@@ -40,7 +40,7 @@ python3 -ISB tools/recovery.py --method POST --path '/v1/evals/{eval_id}/runs/{r
   `beta` 和多代理头选项（`multi_agent` 或 `multiAgent`）分别设置。删除使用原完整目标。
   已发送的操作沿用原客户端。
 * 真实客户端使用对应 SDK。Python 的类型化压缩和程序读取器使用 Pydantic 2。
-  Node 使用支持 JSON 原文上下文的 22 或更新版。[MIT 客户端源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/4df7ce5379d49a432e467e6f238040322516b411/tools)
+  Node 使用支持 JSON 原文上下文的 22 或更新版。[MIT 客户端源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/e24a95d40a8565ba53859912cfd67b11a4b3048d/tools)
   中的 Python 读取器会在首次创建请求副本时固定 SDK 适配器暴露的默认请求头。
   一次操作内保持租户、项目和传输不变。原始回放留在引擎仓。
 
@@ -66,24 +66,25 @@ Node 使用 22 或更新版本及对应 SDK。参见[已验证版本和检查项
 
 ## Chat 和 Responses 客户端
 
-仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/eae4b0ab04c2740fc0cc586acc09bf1ada3ecfbd/docs/evidence/serve-poll-recovery-20261228/README.md)
+仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/docs/evidence/serve-poll-recovery-20261228/README.md)
 相同的三份客户端归档。服务端可脱离这些应用客户端运行。请从可信、干净的 Git 检出开始，浅克隆也可使用。
 在 Linux 上打包需要 Python 3.11 或更新版本、支持 `archive --mtime` 的 Git 和 GNU gzip。
 无需引擎仓、模型、运行中的服务或已安装的 OpenAI SDK。
 
 | 包 | 选择方式 | 文件数 | SHA-256 前缀 |
 |---|---|---:|---|
-| 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `1ade526d042d` |
-| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `3cda0a3765ff` |
-| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `72190eda4e89` |
-| 可恢复的两轮发行记录查询 | `--release-lookup` | 14 | `2e6ceffc1ee1` |
+| 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `1840fc20adff` |
+| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `7ace54658a93` |
+| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `7c57a618775e` |
+| 可恢复的两轮发行记录查询 | `--release-lookup` | 14 | `02043c7f8fad` |
 
 SDK 的 JSON 查回抛出 `ResponsePending` 时，保存响应 ID。下次读取、显式取消或续流时将已校验的通知传给 `pending`。
 保留原租户、选择器、请求体和工具记录。只保存 ID 无法核对先前看到的模型、创建时间和输出上限。
 取消中断时，先按已知 ID 查回再做决定。
 
-按[轮询示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/4df7ce5379d49a432e467e6f238040322516b411/docs/SDK_METHOD_COMPATIBILITY.md#从后台轮询恢复同一条响应)使用本地密钥和操作范围存取 `q4t_rp1` 断点。
+按[轮询示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/e24a95d40a8565ba53859912cfd67b11a4b3048d/docs/SDK_METHOD_COMPATIBILITY.md#从后台轮询恢复同一条响应)使用本地密钥和操作范围存取 `q4t_rp1` 断点。
 将最近一次可信断点与工具执行日志一起保存。该记录不含 SSE 位置。
+在 Python 和 Node 之间接续时保留原始 JSON。将数字取整可能导致回执校验失败。
 [前一版](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/82acfb5e127a138f350c57f1336c2d7910165edf)可恢复 `q4t_rc6` 流式断点，无法打开 `q4t_rp1`。在途操作保留签发版本。
 
 Responses 读取器会保存服务实际给出的 `max_output_tokens`。即使原请求省略它或传 `null`，
@@ -112,7 +113,7 @@ Responses 读取器在交付工具或查回前校验原始 `background_options`�
 
 十文件包不含 Chat 辅助模块。已存 Chat 操作请选择包含 Chat 辅助模块的包。
 使用完整归档并保留原始相对路径。包内包含 Python 模块、Node ES 模块和 Responses 的
-TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/eae4b0ab04c2740fc0cc586acc09bf1ada3ecfbd/docs/evidence/serve-poll-recovery-20261228/README.md#在途操作与回退)。
+TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/docs/evidence/serve-poll-recovery-20261228/README.md#在途操作与回退)。
 
 ```sh
 python3 -IB tools/client_handoff.py --build
@@ -132,8 +133,8 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 ```
 
 [clients.json](clients.json) 记录完整摘要、上游源码提交和交付回执。
-前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/4df7ce5379d49a432e467e6f238040322516b411/tools)逐字节相同。
-核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/eae4b0ab04c2740fc0cc586acc09bf1ada3ecfbd/tools/ci/client_handoff.py)。
+前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/e24a95d40a8565ba53859912cfd67b11a4b3048d/tools)逐字节相同。
+核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/tools/ci/client_handoff.py)。
 保留 [MIT 许可](LICENSE) 和源码中的 Unicode 声明。后续更新时成组替换匹配的源码和回执。
 已有操作沿用签发包、原请求与断点。前三套包可从该操作最初的引擎交接记录取回相同 SHA-256 的完整归档。
 不能为修复安装而重发写入。
@@ -153,7 +154,7 @@ Python 收据程序，服务端无需运行该程序。
    保留原始字节。读取器要求第 4 至 6 行依次为 publication 开头、PASS 状态和版本号。
    回答对应这份记录。如需确认服务当前状态，请另行检查。
 3. 从解包根目录运行应用，准备私有父目录 `.q4t-work/` 或 `build/`。在其下选择未占用的操作路径，
-   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/4df7ce5379d49a432e467e6f238040322516b411/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
+   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/e24a95d40a8565ba53859912cfd67b11a4b3048d/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
    配置匹配的 SDK 和服务的创建回执能力。两个查询类位于
    `tools/examples/response_project_receipt.py` 与 `tools/examples/js/response_project_receipt.mjs`。
 
