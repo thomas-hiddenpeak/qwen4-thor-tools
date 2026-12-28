@@ -151,6 +151,29 @@ for bad in (None, dict(report, web_search=dict(num_requests=-1)), dict(report, i
     else:
         raise AssertionError('Released a tool with invalid hosted usage')
 from tools.serve_responses.stream_client import read_response_terminal, ResponseStreamCursor
+def verify_output_limit():
+    auth = dict(scope='archive', key=b'q'*32)
+    start = dict(type='response.created', sequence_number=0, response=dict(id='resp_a', max_output_tokens=48))
+    cursor = ResponseStreamCursor()
+    try:
+        read_response_terminal([start], cursor=cursor)
+    except ResponseStreamProtocolError as error:
+        assert 'before a terminal' in str(error)
+    else:
+        raise AssertionError('expected a cut')
+    token = cursor.checkpoint(**auth)
+    assert token.startswith('q4t_rc6.') and len(token) <= 512
+    saved = ResponseStreamCursor.from_checkpoint(token, response_id='resp_a', **auth)
+    last = dict(type='response.completed', sequence_number=1, response=dict(reply, max_output_tokens=1024))
+    try:
+        read_response_terminal([last], cursor=saved)
+    except ResponseStreamProtocolError as error:
+        assert 'accepted output limit' in str(error) and saved.checkpoint(**auth) == token
+    else:
+        raise AssertionError('released a tool after a budget change')
+    last['response']['max_output_tokens'] = 48
+    assert read_response_terminal([last], cursor=saved)['output'] == [call]
+verify_output_limit()
 initial = ResponseStreamCursor()
 invalid_end = dict(type='response.completed', sequence_number=0, response=dict(
     object='response', status='completed', id='resp_wrong', output=[], tool_usage=None))
@@ -376,6 +399,20 @@ assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project',tool_u
 for (const bad of [null,{...report,web_search:{num_requests:-1}},{...report,image_gen:{...imageUsage,total_tokens:1}}])
   assert.throws(() => responseClientCalls({...reply,prompt_cache_key:'project',tool_usage:bad},{request}),
     error => error instanceof ResponseStreamProtocolError && /hosted tool usage/.test(error.message));
+{
+  const auth = {scope:'archive',key:Buffer.alloc(32,'q')};
+  const start = {type:'response.created',sequence_number:0,response:{id:'resp_a',max_output_tokens:48}};
+  const cursor = new ResponseStreamCursor();
+  await assert.rejects(readResponseTerminal([start],{cursor}), /before a terminal/);
+  const token = cursor.checkpoint(auth);
+  assert.ok(token.startsWith('q4t_rc6.') && token.length <= 512);
+  const saved = ResponseStreamCursor.fromCheckpoint(token,{responseId:'resp_a',...auth});
+  const last = {type:'response.completed',sequence_number:1,response:{...reply,max_output_tokens:1024}};
+  await assert.rejects(readResponseTerminal([last],{cursor:saved}), /accepted output limit/);
+  assert.equal(saved.checkpoint(auth),token);
+  last.response.max_output_tokens = 48;
+  assert.deepEqual((await readResponseTerminal([last],{cursor:saved})).output,[call]);
+}
 const initial = new ResponseStreamCursor();
 const invalidEnd = {type:'response.completed',sequence_number:0,
   response:{object:'response',status:'completed',id:'resp_wrong',output:[],tool_usage:null}};
