@@ -139,6 +139,19 @@ call = dict(type='function_call', id='fc_a', call_id='call_a', name='lookup', ar
 reply = dict(object='response', id='resp_a', status='completed', output=[call])
 request = dict(input='Q', tools=[dict(type='function', name='lookup')], prompt_cache_key='project')
 assert response_client_calls(dict(reply, prompt_cache_key='project'), request=request) == [call]
+removed = dict(id='rs_old', type='reasoning', action='removed', reason='turn_boundary')
+turns = dict(reasoning=dict(context='current_turn'), tools=request['tools'],
+             input=[dict(type='reasoning', id='rs_old', summary=[dict(type='summary_text', text='prior')]),
+                    dict(role='user', content='next')])
+receipt = dict(reply, reasoning=turns['reasoning'], input_transformations=[removed])
+assert response_client_calls(receipt, request=turns) == [call]
+for bad in (None, [], [dict(removed, id='rs_edited')], [dict(removed, text='extra')], [removed, removed]):
+    try:
+        response_client_calls(dict(receipt, input_transformations=bad), request=turns)
+    except ResponseStreamProtocolError:
+        pass
+    else:
+        raise AssertionError('Released a tool with inconsistent input transformations')
 window = dict(input='Q', tools=request['tools'], background_options=dict(completion_window='2h'))
 assert response_client_calls(dict(reply, background=True), request=dict(window, background=True)) == [call]
 try:
@@ -320,6 +333,14 @@ const call = {type:'function_call', id:'fc_a', call_id:'call_a', name:'lookup', 
 const reply = {object:'response', id:'resp_a', status:'completed', output:[call]};
 const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};
 assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
+const removed = {id:'rs_old',type:'reasoning',action:'removed',reason:'turn_boundary'};
+const turns = {reasoning:{context:'current_turn'},tools:request.tools,
+  input:[{type:'reasoning',id:'rs_old',summary:[{type:'summary_text',text:'prior'}]},{role:'user',content:'next'}]};
+const receipt = {...reply,reasoning:turns.reasoning,input_transformations:[removed]};
+assert.deepEqual(responseClientCalls(receipt,{request:turns}),[call]);
+for (const bad of [null,[],[{...removed,id:'rs_edited'}],[{...removed,text:'extra'}],[removed,removed]])
+  assert.throws(() => responseClientCalls({...receipt,input_transformations:bad},{request:turns}),
+    ResponseStreamProtocolError);
 const windowRequest = {input:'Q',tools:request.tools,background_options:{completion_window:'8h'}};
 assert.deepEqual(responseClientCalls({...reply,background:true},{request:{...windowRequest,background:true}}),[call]);
 assert.throws(() => responseClientCalls({...reply,background:true,service_tier:'priority'},
