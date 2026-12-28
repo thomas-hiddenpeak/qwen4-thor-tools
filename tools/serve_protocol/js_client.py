@@ -2,6 +2,7 @@
 from copy import deepcopy
 from dataclasses import asdict
 from hashlib import sha256
+from io import BytesIO
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ import threading
 from tools.examples.chat_client import (
     ChatClient, dump_json, load_json, prepare_tool_calls,
     request_credentials, request_timeout_ms, require, same_json_value,
-    stream_requires_usage, validate_capabilities,
+    stream_requires_usage, read_capabilities,
 )
 from tools.examples.project_records import CUSTOM_VALIDATORS, VALIDATORS
 from tools.examples.tool_recovery import _checked_reply
@@ -111,8 +112,11 @@ class JsSdkClient:
         return payload, bytes(raw)
 
     def capabilities(self, *, model="qwen3.8-flash-next"):
-        report, _ = self._call("capabilities", model)
-        return validate_capabilities(report["result"], model, protocol_sha256=self.protocol_sha256)
+        report, wire = self._call("capabilities", model)
+        # The reserialized object loses whitespace and integral float spellings.
+        caps = read_capabilities(BytesIO(wire), model, protocol_sha256=self.protocol_sha256)
+        require(same_json_value(caps, report["result"]), "JS/Python capability disagreement")
+        return caps
 
     def complete(self, request, *, sink=None):
         # A caller's capture sink can modify the original request mid-read.

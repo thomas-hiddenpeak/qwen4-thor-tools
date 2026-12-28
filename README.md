@@ -321,8 +321,9 @@ from the [two-turn release lookup](#recover-a-two-turn-release-lookup).
 The four existing archives are unchanged.
 
 Use Linux, Python 3.11+ and Node.js 22+ with JSON source context. Set
-`sdk` to the trusted local OpenAI package directory or the parent of
-`node_modules/openai`. The default SDK is 7.47.0. For 6.34.0, pass
+`sdk` to the trusted package directory (e.g. `/app/node_modules/openai`)
+or the project root containing it (`/app`). The default SDK is 7.47.0.
+For 6.34.0, pass
 `--sdk-version 6.34.0`. No SDK is downloaded. Follow the data and access
 rules above. Set `base` to your approved local service and use a new
 journal path for each query.

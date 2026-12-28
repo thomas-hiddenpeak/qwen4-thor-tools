@@ -142,6 +142,41 @@ class NodeProject(unittest.TestCase):
             client.capabilities()
         self.assertFalse(self.calls.exists())
 
+    def capability_body(self, change):
+        config = json.loads(self.config.read_bytes())
+        config['capabilityBody'] = change(config['capabilities'])
+        self.config.write_text(json.dumps(config))
+
+    def rejected_preflight(self, reason):
+        with self.assertRaisesRegex(ProtocolError, reason):
+            self.query()
+        self.assertEqual(len(self.requests()), 1)
+        self.assertTrue(self.requests()[0]['url'].endswith('/v1/capabilities'))
+        self.assertFalse((self.journal / 'round-00-submitted.json').exists())
+
+    def test_fractional_schema_version_does_not_become_integer(self):
+        self.capability_body(lambda caps: json.dumps(dict(caps, schema_version=1.0)))
+        self.rejected_preflight('unsupported capability document')
+
+    def test_oversized_capabilities_stop_before_chat(self):
+        self.capability_body(lambda caps: json.dumps(caps).ljust(70 * 1024))
+        self.rejected_preflight('oversized capability response')
+
+    def test_capability_limit_preserves_alias_allowance(self):
+        self.capability_body(lambda caps: json.dumps(dict(caps, model_aliases=['alias'])).ljust(65537))
+        self.assertEqual(self.client.capabilities()['model_aliases'], ['alias'])
+
+    def test_capability_reader_disagreement_stops_before_chat(self):
+        original = self.client._call
+
+        def conflict(*args, **kwargs):
+            report, wire = original(*args, **kwargs)
+            report['result']['model'] = 'other'
+            return report, wire
+
+        with patch.object(self.client, '_call', side_effect=conflict):
+            self.rejected_preflight('capability disagreement')
+
     def test_local_errors_never_launch_a_child(self):
         for base in ['http://user@host/v1', 'http://host/v1?private=value']:
             with self.assertRaises(ProtocolError):

@@ -223,7 +223,7 @@ Node 子进程只负责一次 SDK 请求，Python 管理日志、核对原始回
 [两轮发行记录查询](#恢复两轮发行记录查询)有独立入口，已有四个归档均不变。
 
 使用 Linux、Python 3.11 及以上和支持 JSON 原始数字文本的 Node.js 22 及以上版本。
-`sdk` 指向可信的 OpenAI 包目录或 `node_modules/openai` 的上级目录。
+`sdk` 指向可信的 OpenAI 包目录（如 `/app/node_modules/openai`）或包含该依赖的项目根目录（`/app`）。
 默认使用 7.47.0，使用 6.34.0 时显式加 `--sdk-version 6.34.0`。不会自动下载 SDK。
 遵循上文的资料和访问规则，将 `base` 设为获准使用的本机服务地址，每次新查询使用新的日志路径。
 
