@@ -15,3 +15,18 @@ files, logs and generated data outside Git. Test locally with
 `python3 -IB -m unittest discover -v -s tests`. For GPU development follow
 the [engine's exclusive lease rules](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/main/AGENTS.md).
 The server must remain usable with this entire repository absent.
+
+## Engine qualification sources
+
+The engine workflows select an exact commit here. Keep one row per original
+path in [the inventory](engine/sources.tsv). Preserve raw historical snapshots,
+upstream notices, file modes and SHA-256 identities. When changing a shared
+standalone file, either update the reviewed mapping and qualify its callers
+or preserve the prior variant in `engine/` for the existing protocol. Keep
+standalone tests independent of the engine. Check `tools/engine_workspace.py
+--check` after committing. For changes to the inventory, verify the selected
+paths in a detached qualification workspace, then update both engine workflow
+pins in a separate reviewed PR. The engine PR compares both composed trees,
+so changes to tools still select their original contracts. Retain both
+revisions and existing evidence for rollback. Never push a generated local
+qualification commit.

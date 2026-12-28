@@ -2,8 +2,49 @@
 
 [English](README.md) · [引擎](https://github.com/thomas-hiddenpeak/qwen4-thor) · [贡献指南](CONTRIBUTING.md)
 
-这里提供应用客户端、独立的数值参考、预填充成本估算和本机 Chat 小型负载工具。
-工具与服务安装分离，不启动、停止、安装或升级模型和服务。
+独立客户端、数值参考和负载工具无需检出引擎。另有专供引擎开发者使用的验收源码。
+部分历史流程可能启动模型、停止服务或修改设备状态。请先读[工作区说明](#引擎研发与验收)。
+
+## 引擎研发与验收
+
+下文独立客户端可直接使用。只有引擎研发、历史实验、v29 之前的可选兼容构建及发行验收
+需要[引擎源码](https://github.com/thomas-hiddenpeak/qwen4-thor)。
+[原公开版本](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/020d6b9b64521c2de5171b73578774c6e4e2c06f)
+提供 [7,272 个路径](engine/sources.tsv)。清单用制表符分隔 Git 模式、对象 ID、
+SHA-256、原路径、此仓路径。45 个完全相同的文件直接复用独立工具版本，10 个同名异版
+文件在 `engine/` 分开保留。保留 MIT 许可及[上游声明](third_party/engine-notices)。
+
+### 准备独立工作区
+
+使用 Linux、Python 3.11 或更新版本和 Git。从剥离后的**原生引擎仓**根目录执行，选择全新的输出路径。
+工具仓版本须与引擎工作流完全一致，较新版可能已改动。仅准备检出时需要网络，已有本地提交也可使用。
+
+```sh
+pin=$(awk '/repository: thomas-hiddenpeak\/qwen4-thor-tools$/ {getline; print $2}' .github/workflows/change-checks.yml)
+test "${#pin}" = 40 &&
+  git clone --no-checkout https://github.com/thomas-hiddenpeak/qwen4-thor-tools.git .q4t-work/pinned-tools &&
+  git -C .q4t-work/pinned-tools switch --detach "$pin" &&
+  python3 -IB .q4t-work/pinned-tools/tools/engine_workspace.py --engine . --output .q4t-work/qa
+```
+
+最后一条命令离线核对两份工作流固定的提交、逐件内容与权限，只在本地 Git 树补入缺失文件，
+遇到冲突停止。新工作区与引擎共用 Git 目录和 GPU 锁。为兼容读取 Git 对象的工具，
+独立工作区使用本地临时提交，父提交才是实际引擎版本。不要发布临时提交、用于设备登记或直接在其中开发。
+请在文件所属仓修改。准备程序不会安装、启动或替换服务。
+
+```sh
+git -C .q4t-work/qa rev-parse HEAD HEAD^
+(cd .q4t-work/qa && python3 -IB tools/ci/serve_handoff.py --check)
+```
+
+活动任务及绑定路径的证据须保留工作区。仅在核对未跟踪、忽略的产物后，才能对可丢弃的干净工作区运行
+`git worktree remove .q4t-work/qa`。历史证据、登记包、用户数据和长稳计划保持原位，
+不要复制到工具仓。历史脚本可能依赖旧路径、修改服务、需要管理员权限或使用 GPU。
+逐项查阅原操作规程和租约规则，禁止批量执行导入脚本。复现旧环境时按原签发记录选用引擎与工具仓版本。
+
+在工具仓运行 `python3 -IB tools/engine_workspace.py --check` 可单独核对清单。
+在迁移版本将 `--check` 换成 `--check-origin --engine /path/to/engine`，可与本地
+引擎仓中原公开提交的 Git 对象逐件对照。单独使用客户端无需引擎检出。
 
 ## 写入失联后先核对
 

@@ -1,1 +1,5 @@
 tools/recovery_index/*.csv text eol=lf
+
+# Imported engine sources and snapshots must match their signed-off bytes.
+engine/** -text -whitespace
+third_party/engine-notices/** -text -whitespace
