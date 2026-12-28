@@ -18,6 +18,8 @@ SHA-256、原路径、此仓路径。45 个完全相同的文件直接复用独�
 
 使用 Linux、Python 3.11 或更新版本和 Git。从剥离后的**原生引擎仓**根目录执行，选择全新的输出路径。
 工具仓版本须与引擎工作流完全一致，较新版可能已改动。仅准备检出时需要网络，已有本地提交也可使用。
+输出位于引擎检出目录内时，必须使用该检出目录内的 `.q4t-work/`。
+外置临时盘可以使用自己的 `.q4t-work/` 目录。
 
 ```sh
 pin=$(awk '/repository: thomas-hiddenpeak\/qwen4-thor-tools$/ {getline; print $2}' .github/workflows/change-checks.yml)

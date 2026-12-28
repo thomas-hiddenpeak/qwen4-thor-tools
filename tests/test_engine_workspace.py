@@ -21,7 +21,8 @@ class Workspace(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.engine = Path(folder.name).resolve()
+        self.engine = Path(folder.name).resolve() / '.q4t-work' / 'engine'
+        self.engine.mkdir(parents=True)
         self.git('init', '-q')
         self.git('config', 'user.name', 'offline fixture')
         self.git('config', 'user.email', 'offline@example.invalid')
@@ -117,6 +118,11 @@ class Workspace(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('fresh destination', result.stderr)
         self.git('worktree', 'remove', str(out))
+        external = self.engine.parent / 'separate'
+        run = subprocess.run(cmd[:-1] + [str(external)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(workspace.revision(external, 'HEAD^'), self.base)
+        self.git('worktree', 'remove', str(external))
 
 
 if __name__ == '__main__':

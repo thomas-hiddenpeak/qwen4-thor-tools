@@ -25,6 +25,9 @@ Use Linux, Python 3.11 or newer and Git. From the root of a **native engine**
 checkout after the split, choose a fresh output path. Use the exact tools
 revision in the engine workflow. A newer tools checkout may have different
 files. Fetch only during setup. A local copy with the same commits also works.
+If the output is inside the engine checkout, it must be under a
+`.q4t-work/` directory within that checkout. An external scratch volume
+can use its own `.q4t-work/` directory.
 
 ```sh
 pin=$(awk '/repository: thomas-hiddenpeak\/qwen4-thor-tools$/ {getline; print $2}' .github/workflows/change-checks.yml)
