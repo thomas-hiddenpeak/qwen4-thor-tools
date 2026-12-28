@@ -53,7 +53,7 @@ If you need current state, make one explicit read with the original client.
   full target for deletion. Keep in-flight operations on their original clients.
 * Real clients require the corresponding SDK. Typed Python compact and
   program readers use Pydantic 2. Use Node 22+ with JSON source context.
-  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/9d5e3be0ad0e7197abd926a81b4482778c2ee93c/tools)
+  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/4e219a4d8f220774b83c3930713cc2f7ef668911/tools)
   include updated Python readers that freeze defaults exposed by an SDK
   adapter on its first request copy. Keep the same tenant, project and
   transport throughout an operation. The engine retains the original replays.
@@ -89,7 +89,7 @@ when issued from that revision. Keep shared headers unchanged.
 
 Use this repository alone to build a release lookup client or reproduce the
 three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/3374ae9700d6a0a0b58192ed124d8b1d96c2e9da/docs/evidence/serve-tool-usage-20261228/README.md).
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/60829a3e7e3ceca58d469d80828418048fbdaa6a/docs/evidence/serve-tool-usage-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -97,10 +97,10 @@ running service or installed OpenAI SDK.
 
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
-| Single-turn Chat and Responses readers | Default | 8 | `99e3af67ee17` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `a8258b5d5ed4` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `effd8b5ff098` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `b8ee7545bab3` |
+| Single-turn Chat and Responses readers | Default | 8 | `f696a63de05b` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `7a3b25b91f23` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `5902bd3415fe` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `c98d9ea2a8ec` |
 
 Responses readers check usage before returning tools, reporting a pending
 operation or advancing the cursor. Keep `tool_usage` out of the original
@@ -140,7 +140,7 @@ The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/3374ae9700d6a0a0b58192ed124d8b1d96c2e9da/docs/evidence/serve-tool-usage-20261228/README.md#在途操作与回退)
+[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/60829a3e7e3ceca58d469d80828418048fbdaa6a/docs/evidence/serve-tool-usage-20261228/README.md#在途操作与回退)
 when supplying a live SDK client.
 
 ```sh
@@ -164,9 +164,9 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/9d5e3be0ad0e7197abd926a81b4482778c2ee93c/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/4e219a4d8f220774b83c3930713cc2f7ef668911/tools)
 byte for byte. The verifier adapts the
-[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/3374ae9700d6a0a0b58192ed124d8b1d96c2e9da/tools/ci/client_handoff.py).
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/60829a3e7e3ceca58d469d80828418048fbdaa6a/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
@@ -198,7 +198,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/9d5e3be0ad0e7197abd926a81b4482778c2ee93c/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/4e219a4d8f220774b83c3930713cc2f7ef668911/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
