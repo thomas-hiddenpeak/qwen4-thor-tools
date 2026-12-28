@@ -49,7 +49,8 @@ class Workspace(unittest.TestCase):
             return workspace.compose(self.engine, head, ROOT, self.ref, self.members)
 
     def test_qualification_preserves_original_and_comparison(self):
-        self.assertEqual(len(self.members), 7274)
+        self.assertEqual(len(self.members), 7275)
+        self.assertIn('docs/evidence/flash-nvfp4-20261229/verify.py', self.members)
         self.assertIn('docs/evidence/serve-projection-20261228/verify.py', self.members)
         self.assertIn('docs/evidence/serve-cpu-contract-20261228/verify.py', self.members)
         self.assertIn('docs/evidence/serve-paired-stores-20261223/run_reopens_v2.py.txt.gz', self.members)
