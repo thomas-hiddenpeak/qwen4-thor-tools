@@ -67,6 +67,11 @@ git -C .q4t-work/qa rev-parse HEAD HEAD^
 `tools.serve_live.profile_acceptance.prepare_profiles`。夹具核对所选目录、
 元数据和本机文件身份。原生封包工具仍须复核整个检查点。旧版验收保留旁路文件检查。
 
+在配套引擎修订中运行
+`python3 -IB docs/evidence/nvfp4-managed-20261229/verify.py` 核对标准
+NVFP4 双包证据。独立的 `docs/evidence/nvfp4-device-20261229/verify.py`
+还需后续设备回执。两者都只复核脱敏记录，不能授权发包或证明当前运行状态。
+
 ### 核对 CPU 合同构建
 
 在配套工作区使用 CMake 3.25 或更新版本运行
