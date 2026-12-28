@@ -13,7 +13,7 @@ Use the standalone clients below directly. Only engine development, archived
 experiments, optional pre-v29 compatibility and release qualification need
 the [engine sources](https://github.com/thomas-hiddenpeak/qwen4-thor).
 The original [public tree](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/020d6b9b64521c2de5171b73578774c6e4e2c06f)
-supplied [7,272 paths](engine/sources.tsv). The manifest records the Git mode,
+supplied [7,272 original paths](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/28d4da614860afe7bede705d4f6cb333391649c5/engine/sources.tsv). The manifest records the Git mode,
 blob ID, SHA-256, original path and location here, separated by tabs. It reuses
 45 identical files from the standalone tools and isolates ten same-name
 variants under `engine/`. The MIT license and
@@ -58,9 +58,30 @@ Never bulk-run imported scripts. To reproduce an older environment, use
 the exact engine and tools revisions that issued it.
 
 To audit this checkout alone, run `python3 -IB tools/engine_workspace.py --check`
-here. At the migration revision, add `--check-origin --engine /path/to/engine`
-**in place of** `--check` to compare every path with the original public Git
-objects. This needs that engine commit locally. Running the clients does not.
+here. The [current manifest](engine/sources.tsv) tracks later reviewed changes.
+Use `--check-origin --engine /path/to/engine` in place of `--check` to also
+compare the first transfer at `28d4da614` with the original engine objects.
+Keep both original commits locally. Client-only operations need no engine.
+
+### Compare release inputs across repositories
+
+Use a clean, trusted tools checkout with the pinned history and a full engine
+clone. From the tools root, set `engine` to the engine root. Set `base` and
+`candidate` to the full IDs of the actual engine revisions. The base must be
+an ancestor of the candidate. Do not use the detached qualification commits.
+
+```sh
+python3 -IB tools/engine_evidence.py --engine "$engine" \
+  --since-commit "$base" --source-commit "$candidate" --discover-receipts --impact
+```
+
+The reader compares Git objects offline and never runs a historical verifier.
+`source_commit` and each receipt's `commit` identify the engine revisions.
+`tools_by_engine_commit` records each corresponding tools revision, with
+`null` for pre-split history. `reader_revision` identifies this checkout.
+Only equal bytes and modes count as unchanged after a move. Both workflow pins
+must agree. Restore missing history before retrying. Matching inputs alone
+cannot qualify an artifact or authorize a deployment.
 
 ## Check a lost write before doing anything else
 

@@ -146,8 +146,9 @@ def deployment_conditions(queue, record, read_receipt):
 class Snapshot:
     """Bind each path to a regular Git blob, caching digests across commits."""
 
-    def __init__(self, repository):
+    def __init__(self, repository, *, sources=None):
         self.repository = repository
+        self.sources = sources
         self.digests = {}
 
     def git(self, *args):
@@ -175,7 +176,8 @@ class Snapshot:
         return result
 
     def hashes(self, commit, names, *, modes=None):
-        members = self.files(commit, names, modes=modes)
+        paths = set(names)
+        members = self.files(commit, paths, modes=modes)
         remaining = sorted(set(members.values()) - self.digests.keys())
         if remaining:
             with subprocess.Popen(['git', 'cat-file', '--batch'], cwd=self.repository,
@@ -201,7 +203,18 @@ class Snapshot:
                 reader.stdin.close()
                 if reader.wait():
                     raise ValueError('Could not inspect evidence objects')
-        return {path: self.digests[oid] for path, oid in members.items()}
+        result = {path: self.digests[oid] for path, oid in members.items()}
+        if self.sources is not None:
+            # The issuing revision, never the current checkout, selects its
+            # verifier. Receipt metadata and outputs still come from Git.
+            mapped = self.sources(commit)
+            for name in paths.intersection(mapped):
+                if name in members:
+                    raise ValueError('Overlapping engine and tools paths: ' + name)
+                result[name] = mapped[name].digest
+                if modes is not None:
+                    modes[name] = mapped[name].mode
+        return result
 
     def read(self, commit, path):
         oid = self.files(commit, [path]).get(path)
@@ -226,8 +239,15 @@ def source_delta(repo, base, commit, *, discover_receipts=False):
     # Keep both sides of moves, fixtures and declarations. Historical results
     # are checked by receipt below. Keep prose separate as in check_change.
     changed = raw.split(b'\0')
-    names = sorted(safe_path(p.decode()) for p in changed
-                   if p and not p.startswith((b'docs/evidence/', b'docs/log/')))
+    names = {safe_path(p.decode()) for p in changed
+             if p and not p.startswith((b'docs/evidence/', b'docs/log/'))}
+    mapped = set()
+    if repo.sources is not None:
+        before, after = repo.sources(base), repo.sources(commit)
+        mapped = before.keys() | after.keys()
+        names.update(p for p in mapped if not p.startswith(('docs/evidence/', 'docs/log/'))
+                     and before.get(p) != after.get(p))
+    names = sorted(names)
     docs = [p for p in names if p.endswith('.md') or p == 'LICENSE']
     inputs = sorted(set(names).difference(docs))
 
@@ -237,6 +257,8 @@ def source_delta(repo, base, commit, *, discover_receipts=False):
         return {p: dict(sha256=pin, mode=modes[p]) for p, pin in pins.items()}
 
     old, new = identities(base), identities(commit)
+    # Ignore a move only after comparing the content AND the executable bit.
+    inputs = [p for p in inputs if p not in mapped or old.get(p) != new.get(p)]
     delta = dict(base_commit=base, documentation=docs,
                  inputs={p: dict(before=old.get(p), after=new.get(p)) for p in inputs})
     if discover_receipts:
@@ -253,13 +275,21 @@ def source_delta(repo, base, commit, *, discover_receipts=False):
     return delta
 
 
-def review(repository, commit, supplements=(), *, since_commit=None, discover_receipts=False):
-    repo = Snapshot(repository)
+def review(repository, commit, supplements=(), *, since_commit=None, discover_receipts=False,
+           sources=None):
+    repo = Snapshot(repository, sources=sources)
     require_commit(repo, commit)
     # A shallow boundary looks like the introduction of every unchanged
     # receipt. Its tree may even have matching pins but the issuer is wrong.
     if repo.git('rev-parse', '--is-shallow-repository').strip() != b'false':
         raise ValueError('Receipt attribution requires full Git history')
+    if sources is not None:
+        sources(commit)
+    else:
+        workflows = ('.github/workflows/change-checks.yml', '.github/workflows/host-checks.yml')
+        for oid in repo.files(commit, workflows).values():
+            if b'thomas-hiddenpeak/qwen4-thor-tools' in repo.git('cat-file', 'blob', oid.decode()):
+                raise ValueError('Use tools/engine_evidence.py with the real engine revisions')
     if discover_receipts and since_commit is None:
         raise ValueError('Receipt discovery requires --since-commit')
     delta = (source_delta(repo, since_commit, commit, discover_receipts=discover_receipts)
@@ -403,8 +433,10 @@ def impact(report):
     return result
 
 
-if __name__ == '__main__':
+def arguments(*, paired=False):
     parser = argparse.ArgumentParser(description=__doc__)
+    if paired:
+        parser.add_argument('--engine', required=True, type=Path, help='Full engine repository')
     parser.add_argument('--source-commit', required=True, help='Full Git commit with the deployment queue')
     parser.add_argument('--since-commit', help='Compare the full source tree with this exact ancestor, '
                         'including inputs missing from older receipts, except evidence and logs')
@@ -418,6 +450,11 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.discover_receipts and not args.since_commit:
         parser.error('--discover-receipts requires --since-commit')
+    return args
+
+
+if __name__ == '__main__':
+    args = arguments()
     report = review(ROOT, args.source_commit, args.supplement, since_commit=args.since_commit,
                     discover_receipts=args.discover_receipts)
     if args.impact:

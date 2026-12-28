@@ -10,7 +10,7 @@
 下文独立客户端可直接使用。只有引擎研发、历史实验、v29 之前的可选兼容构建及发行验收
 需要[引擎源码](https://github.com/thomas-hiddenpeak/qwen4-thor)。
 [原公开版本](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/020d6b9b64521c2de5171b73578774c6e4e2c06f)
-提供 [7,272 个路径](engine/sources.tsv)。清单用制表符分隔 Git 模式、对象 ID、
+提供 [7,272 个原始路径](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/28d4da614860afe7bede705d4f6cb333391649c5/engine/sources.tsv)。清单用制表符分隔 Git 模式、对象 ID、
 SHA-256、原路径、此仓路径。45 个完全相同的文件直接复用独立工具版本，10 个同名异版
 文件在 `engine/` 分开保留。保留 MIT 许可及[上游声明](third_party/engine-notices)。
 
@@ -43,8 +43,25 @@ git -C .q4t-work/qa rev-parse HEAD HEAD^
 逐项查阅原操作规程和租约规则，禁止批量执行导入脚本。复现旧环境时按原签发记录选用引擎与工具仓版本。
 
 在工具仓运行 `python3 -IB tools/engine_workspace.py --check` 可单独核对清单。
-在迁移版本将 `--check` 换成 `--check-origin --engine /path/to/engine`，可与本地
-引擎仓中原公开提交的 Git 对象逐件对照。单独使用客户端无需引擎检出。
+[当前清单](engine/sources.tsv)跟踪后续经评审的变动。将 `--check` 换成
+`--check-origin --engine /path/to/engine`，还可对照首批迁移 `28d4da614`
+和引擎原件。须在本地保有两仓的原始提交。单用客户端无需检出引擎。
+
+### 跨仓核对发行输入
+
+使用干净可信、包含固定版本历史的工具仓和完整引擎仓。从工具仓根目录执行，
+`engine` 指向实际引擎根目录。`base` 和 `candidate` 分别为真实引擎基线与候选的完整提交 ID。
+基线必须是候选的祖先。不能使用临时验收提交。
+
+```sh
+python3 -IB tools/engine_evidence.py --engine "$engine" \
+  --since-commit "$base" --source-commit "$candidate" --discover-receipts --impact
+```
+
+读取器离线比较 Git 对象，不运行历史验证器。`source_commit` 与各回执的 `commit`
+保留真实引擎版本。`tools_by_engine_commit` 逐项记录对应工具版本，分离前为 `null`。
+`reader_revision` 标识读取器版本。迁移前后的内容与模式均一致才视为未变。
+两份工作流的固定版本须一致。缺少历史时先取回相应版本，输入吻合本身不能证明验收通过或授权部署。
 
 ## 写入失联后先核对
 

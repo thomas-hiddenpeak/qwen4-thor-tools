@@ -53,6 +53,54 @@ class EvidenceTests(unittest.TestCase):
         self.write(evidence.GOALS, dict(execution_queue=dict(
             conditional_deployment_blockers=[self.queue])))
 
+    def test_split_sources_bind_modes_and_original_issuers(self):
+        from types import SimpleNamespace
+
+        def member(digest, mode='100644'):
+            return SimpleNamespace(digest=digest, mode=mode)
+
+        sources = {self.base: {}}
+        for name in (self.proof, self.name):
+            (self.repo / name).unlink()
+        split = self.commit()
+        sources[split] = {self.name: member(self.pin), self.proof: member(self.result)}
+        same = evidence.review(self.repo, split, since_commit=self.base, sources=sources.__getitem__)
+        self.assertEqual(same['source_delta']['inputs'], {})
+        self.assertEqual(same['receipts'][self.first]['commit'], self.base)
+        self.assertEqual(same['receipts'][self.first]['changed_artifacts'], [])
+
+        # New receipts can refer to a verifier present only at a tools pin.
+        self.write(self.first, dict(self.row, level=1))
+        issuing = self.commit()
+        sources[issuing] = sources[split]
+        self.write('guide.md', b'next')
+        tip = self.commit()
+        sources[tip] = {self.name: member(self.pin, '100755'),
+                        self.proof: member(sha256(b'new').hexdigest())}
+        report = evidence.review(self.repo, tip, since_commit=split, discover_receipts=True,
+                                 sources=sources.__getitem__)
+        row = report['receipts'][self.first]
+        self.assertEqual(report['source_commit'], tip)
+        self.assertEqual(row['commit'], issuing)
+        self.assertEqual(row['changed_inputs'], [self.name])
+        self.assertEqual(row['changed_artifacts'], [self.proof])
+        delta = report['source_delta']
+        self.assertEqual(delta['receipts']['modified'], [self.first])
+        self.assertEqual(delta['inputs'][self.name]['before']['mode'], '100644')
+        self.assertEqual(delta['inputs'][self.name]['after']['mode'], '100755')
+        sources[issuing] = sources[tip]
+        with self.assertRaisesRegex(ValueError, 'Original input or result differs'):
+            evidence.review(self.repo, tip, sources=sources.__getitem__)
+
+    def test_unpaired_split_trees_and_collisions_fail_closed(self):
+        self.write('.github/workflows/change-checks.yml',
+                   b'  repository: thomas-hiddenpeak/qwen4-thor-tools\n')
+        commit = self.commit()
+        with self.assertRaisesRegex(ValueError, 'engine_evidence'):
+            evidence.review(self.repo, commit)
+        with self.assertRaisesRegex(ValueError, 'Overlapping'):
+            evidence.review(self.repo, commit, sources=lambda rev: {self.proof: None})
+
     def test_unclassified_l2_cannot_disappear_from_both_channels(self):
         record = dict(status='PASS', publication=dict(status='PASS', publication_revision=4,
                                                       primary='a' * 64, fallback='b' * 64))
