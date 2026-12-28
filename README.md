@@ -66,6 +66,14 @@ Use `--check-origin --engine /path/to/engine` in place of `--check` to also
 compare the first transfer at `28d4da614` with the original engine objects.
 Keep both original commits locally. Client-only operations need no engine.
 
+### Verify Flash NVFP4 compatibility
+
+In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),
+run `python3 -IB docs/evidence/flash-nvfp4-20261229/verify.py`.
+It checks recorded CPU tests, Thor leases, ordinary and speculative decoding,
+the tool round trip, streaming completion and resource release for the two
+checkpoint layouts. The offline check needs no GPU or model files.
+
 ### Check the CPU contract build
 
 In the paired workspace, run

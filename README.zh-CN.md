@@ -49,6 +49,13 @@ git -C .q4t-work/qa rev-parse HEAD HEAD^
 `--check-origin --engine /path/to/engine`，还可对照首批迁移 `28d4da614`
 和引擎原件。须在本地保有两仓的原始提交。单用客户端无需检出引擎。
 
+### 核对 Flash NVFP4 兼容性
+
+在[引擎 #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719) 的配套工作区运行
+`python3 -IB docs/evidence/flash-nvfp4-20261229/verify.py`。
+离线核对两种权重布局的 CPU 用例、Thor 租约、普通解码与投机解码、工具回填、
+流式终态和资源释放记录。核对时无需 GPU 或模型文件。
+
 ### 核对 CPU 合同构建
 
 在配套工作区使用 CMake 3.25 或更新版本运行
