@@ -72,6 +72,14 @@ class LookupReceiptTests(unittest.TestCase):
         before = {p.name: p.read_bytes() for p in root.iterdir()}
         self.assertIn('poll-key', before)
         self.assertIn('call-poll-history', before)
+        # An interrupted first append must not have any predecessor.
+        staged = root / 'call-poll-tip.next'
+        store.write_new(staged, before['call-poll-tip'])
+        with self.assertRaises(lookup.UnresolvedRead):
+            next(reopen(False))
+        self.assertEqual({p.name: p.read_bytes() for p in root.iterdir()},
+                         {**before, staged.name: before['call-poll-tip']})
+        staged.unlink()
         second = reopen(False)
         self.assertEqual(next(second)['id'], 'resp_one')
         with self.assertRaises(lookup.responses.ResponseStreamProtocolError):
