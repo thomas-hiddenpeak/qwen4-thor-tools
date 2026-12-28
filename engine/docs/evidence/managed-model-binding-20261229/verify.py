@@ -37,8 +37,11 @@ def check_content(rows, moves):
     require(sha == 'f8d37fc012c01aeab524aa36ac0e728b926ec6a6213f3253002cc52c7659f1f6',
             'checkpoint changed')
     active, relocated, back = moves['selections']
-    require(active == back and digest(active['selection']) != digest(relocated['selection']),
-            'selection did not round trip')
+    # Every atomic publication changes the replay guard, even on returning
+    # to the original paths and the same inventory.
+    require(len({digest(s['selection']) for s in (active, relocated, back)}) == 3
+            and {**active, 'selection': back['selection']} == back,
+            'location or anti-replay guard did not round trip')
     for row in (active, relocated):
         require(row['model_content'] == dict(format='q4t-model-content-v1',
                                              files=len(rows), sha256=sha), 'content proof')
@@ -65,7 +68,7 @@ def check_content(rows, moves):
     for start, end in (before, after):
         require(digest(start) == digest(end), 'migration touched recovery ledger')
     require(before != after, 'no recovery recorded')
-    require(moves['stale_refusals'] == 2 and moves['unchanged_rev798_files'] == 217,
+    require(moves['stale_refusals'] == 3 and moves['unchanged_rev798_files'] == 217,
             'stale selection or retained deployment')
     return active['active']['engine_sha256']
 
@@ -119,6 +122,7 @@ def main(root=HERE):
     check_business(run, check_content(read('inputs'), read('relocation')))
     host = (root / 'host.log').read_text().splitlines()
     for prefix in ('budgets, generation', 'v29/v12 and v30/v13 pairs',
+                   'legacy enrollment requires verified original and copy',
                    'portable identity, nine auxiliary paths', 'optional location changed',
                    'relocation, paired rollback', 'live move refused, replacement generation',
                    'model inventory, links', 'missing PLE and prelaunch shard',
