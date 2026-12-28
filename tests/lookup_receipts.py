@@ -3,6 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 import unittest
+from types import SimpleNamespace
 
 ROOT = Path.cwd()
 sys.path.insert(0, str(ROOT))
@@ -48,6 +49,35 @@ class LookupReceiptTests(unittest.TestCase):
 
     def dispatch(self):
         return lookup.answer_request(self.directory, scope=self.options['scope'], resource=self.reply)
+
+    def test_automatic_progress_survives_reopen(self):
+        root = self.directory.with_name(self.directory.name + '-auto')
+        api = SimpleNamespace(api_key='sample', base_url='https://example.invalid/v1/')
+        caps = dict(responses=dict(creation_receipt=dict(
+            header='Idempotency-Key', requires_store=True, lookup_field='q4t_replay_only',
+            lookup_value=True, recovery='retrieve_original_resource_or_stream',
+            missing_receipt='stored_write_outcome_unknown')))
+
+        def reopen(start):
+            job = lookup.ResponsesReleaseLookup(
+                root, api, tenant='sample', model='sample', record=RECORD,
+                sha256=self.options['sha256'])
+            return job._steps(caps, start=start)
+
+        first = reopen(True)
+        body = next(first)['options']['extra_body']
+        pending = dict(self.reply, metadata=body['metadata'], output=[], status='in_progress')
+        with self.assertRaises(lookup.responses.ResponsePending):
+            first.send(pending)
+        before = {p.name: p.read_bytes() for p in root.iterdir()}
+        self.assertIn('poll-key', before)
+        self.assertIn('call-poll-history', before)
+        second = reopen(False)
+        self.assertEqual(next(second)['id'], 'resp_one')
+        with self.assertRaises(lookup.responses.ResponseStreamProtocolError):
+            second.send(dict(pending, status='queued'))
+        self.assertEqual({p.name: p.read_bytes() for p in root.iterdir()}, before)
+        self.assertFalse((root / 'claim').exists())
 
     def test_read_once_and_reopen(self):
         with store.lock(self.directory / 'intent'), self.assertRaises(BlockingIOError):
