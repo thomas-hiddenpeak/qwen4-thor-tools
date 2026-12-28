@@ -53,7 +53,7 @@ If you need current state, make one explicit read with the original client.
   full target for deletion. Keep in-flight operations on their original clients.
 * Real clients require the corresponding SDK. Typed Python compact and
   program readers use Pydantic 2. Use Node 22+ with JSON source context.
-  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/e24a95d40a8565ba53859912cfd67b11a4b3048d/tools)
+  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/7aaa9a1450f8281b60909e5c55ad9f5fecb13fb6/tools)
   include updated Python readers that freeze defaults exposed by an SDK
   adapter on its first request copy. Keep the same tenant, project and
   transport throughout an operation. The engine retains the original replays.
@@ -100,7 +100,7 @@ running service or installed OpenAI SDK.
 | Single-turn Chat and Responses readers | Default | 8 | `1840fc20adff` |
 | Responses tool continuation and write recovery | `--tool-followup` | 10 | `7ace54658a93` |
 | Both sets plus project title and citation checks | `--project-title` | 16 | `7c57a618775e` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `02043c7f8fad` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `2f47a14b398c` |
 
 When an SDK JSON lookup raises `ResponsePending`, keep the response ID and
 pass the verified notice as `pending` on the next read, explicit cancellation
@@ -109,7 +109,7 @@ tool records. A bare ID cannot establish which model, timestamp and output
 limit you saw earlier. After an interrupted cancellation, read the known ID
 before deciding how to proceed.
 
-Use [the polling examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/e24a95d40a8565ba53859912cfd67b11a4b3048d/docs/SDK_METHOD_COMPATIBILITY.md#从后台轮询恢复同一条响应) to save and restore a `q4t_rp1`
+Use [the polling examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7aaa9a1450f8281b60909e5c55ad9f5fecb13fb6/docs/SDK_METHOD_COMPATIBILITY.md#从后台轮询恢复同一条响应) to save and restore a `q4t_rp1`
 checkpoint with a private key and operation scope. Keep the most recent
 verified checkpoint with the tool journal. It has no SSE position.
 Keep the original JSON when switching between Python and Node. Rounding a number can invalidate the receipt.
@@ -191,7 +191,7 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/e24a95d40a8565ba53859912cfd67b11a4b3048d/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/7aaa9a1450f8281b60909e5c55ad9f5fecb13fb6/tools)
 byte for byte. The verifier adapts the
 [engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
@@ -202,6 +202,19 @@ the original engine handoff for that operation. Never replay a write to repair
 an installation.
 
 ### Recover a two-turn release lookup
+
+New automatic Responses lookups use `responses-release-v7`. Chat lookups
+continue to use `chat-release-v5`. For Responses, keep the complete private
+directory, including `poll-key`, `call-poll-history` and `answer-poll-history`
+as they appear. On resume the client checks the observations from each turn
+before reading the project record or releasing the answer. If a check fails,
+preserve the directory and verify the latest trusted copy. Do not recreate the
+key or resend the request. An offline proof read leaves interrupted writes alone.
+A complete rollback of the directory cannot be detected locally.
+
+Older operations retain their original protections. The previous reader cannot
+open v7. Keep the issuing package for operations in progress. The manual
+workflow is unchanged. See the [Thor recovery checks](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/543453c6026473198faccc15336b8656d78f06b4/docs/evidence/serve-lookup-pending-20261228/README.md).
 
 Use `--release-lookup` for **new** operations. The archive contains the Chat
 and Responses readers and the project lookup clients. It excludes application
@@ -225,7 +238,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/e24a95d40a8565ba53859912cfd67b11a4b3048d/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7aaa9a1450f8281b60909e5c55ad9f5fecb13fb6/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
