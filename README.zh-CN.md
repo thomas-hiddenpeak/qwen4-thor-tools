@@ -216,6 +216,39 @@ python3 -IB tools/examples/tool_recovery.py --directory "$run"
 Thor 开发实测全程持有[引擎 GPU 租约](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/main/AGENTS.md)。
 这些命令均不启动服务。
 
+### 用 Node SDK 查询项目资料
+
+新建多轮 Chat 查询时，从完整工具仓源码运行[查询命令](tools/serve_protocol/query_project.py)。
+Node 子进程只负责一次 SDK 请求，Python 管理日志、核对原始回包及整批工具参数后才读取获准资料。
+[两轮发行记录查询](#恢复两轮发行记录查询)有独立入口，已有四个归档均不变。
+
+使用 Linux、Python 3.11 及以上和支持 JSON 原始数字文本的 Node.js 22 及以上版本。
+`sdk` 指向可信的 OpenAI 包目录或 `node_modules/openai` 的上级目录。
+默认使用 7.47.0，使用 6.34.0 时显式加 `--sdk-version 6.34.0`。不会自动下载 SDK。
+遵循上文的资料和访问规则，将 `base` 设为获准使用的本机服务地址，每次新查询使用新的日志路径。
+
+```sh
+run=.q4t-work/first-node-query
+python3 -IB tools/serve_protocol/query_project.py --help
+python3 -IB tools/serve_protocol/query_project.py \
+  --sdk-directory "$sdk" --base-url "$base" --directory "$run" \
+  --question 'Read docs/release.md and cite the lines giving the release number.'
+python3 -IB tools/examples/tool_recovery.py --directory "$run"
+```
+
+默认使用流式响应，JSON 模式加 `--no-stream`。指定 `--protocol-sha256` 后要求协议摘要完全匹配，
+省略时仍由两端核对声明的协议和能力。需要鉴权时，使用 `api_key=` 和按需提供的 `ca_file=`
+构造 `tools.serve_protocol.js_client.JsSdkClient`。调用 `tools.examples.project_query.run` 时，
+通过 `client=` 传入该客户端，地址用 `client.base_url`。不要在命令行、问题或 URL 中提供凭据。
+
+资料缺失是一项工具结果。请求中断时，即使此前的工具结果已经持久保存，后续请求的结果也可能未知。
+等写入方停止后离线检查原目录。不能只因没有收到终态就重发请求或重跑工具。使用答案前逐项核对引用和来源摘要。
+
+改编自[采用 MIT 许可的引擎桥接和测试夹具](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/1376674513d5ca0f551d30a4dc91206e5d3e9f9a/tools/serve_protocol)。
+[离线测试](tests/test_node_project.py)默认使用内存模拟。若要使用已安装的 SDK，将 `Q4T_PROJECT_TEST_SDK`
+和 `Q4T_PROJECT_TEST_VERSION` 分别设为包目录和精确版本，再运行
+`python3 -IB -m unittest discover -v -s tests -p test_node_project.py`。
+
 ### 读取 Files 分页与转换旧函数声明
 
 | 任务 | Python | Node |
