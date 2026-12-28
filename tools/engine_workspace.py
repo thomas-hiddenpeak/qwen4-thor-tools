@@ -16,6 +16,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = '020d6b9b64521c2de5171b73578774c6e4e2c06f'
+FIRST_TRANSFER = '28d4da614860afe7bede705d4f6cb333391649c5'
 MANIFEST = 'engine/sources.tsv'
 WORKFLOWS = ('.github/workflows/change-checks.yml', '.github/workflows/host-checks.yml')
 PIN = re.compile(rb'(?m)^ +repository: thomas-hiddenpeak/qwen4-thor-tools\n +ref: ([0-9a-f]{40})$')
@@ -185,7 +186,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--check', action='store_true', help='verify the committed tools inventory')
-    action.add_argument('--check-origin', action='store_true', help='also compare the public pre-split revision')
+    action.add_argument('--check-origin', action='store_true', help='also compare the first transfer with the pre-split engine')
     action.add_argument('--output', type=Path, help='new detached directory under .q4t-work/')
     action.add_argument('--revisions', action='store_true', help='prepare local objects for disposable CI only')
     parser.add_argument('--engine', type=Path, help='engine Git checkout')
@@ -204,7 +205,7 @@ def main():
     require(Path(os.fsdecode(git(engine, 'rev-parse', '--show-toplevel').strip())) == engine,
             'Expected the engine checkout root')
     if args.check_origin:
-        check_origin(engine, current)
+        check_origin(engine, manifest(ROOT, FIRST_TRANSFER))
         return
     if args.output:
         output = args.output.resolve()
@@ -215,7 +216,7 @@ def main():
     if args.base:
         base = revision(engine, args.base)
         if base == ORIGIN:
-            check_origin(engine, current)
+            check_origin(engine, manifest(ROOT, FIRST_TRANSFER))
             result.append(base)
         else:
             old = pin(engine, base)
