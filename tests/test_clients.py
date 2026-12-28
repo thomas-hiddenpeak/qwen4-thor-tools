@@ -154,11 +154,33 @@ for beta in (False, True):
         assert not sdk.mock_calls and cursor.sequence_number == 2 and not cursor.terminal
     else:
         raise AssertionError('Resumed with invalid media')
+from tools.serve_responses.stream_client import read_response_terminal
+prior = dict(old, id='prior', status='completed')
+history = dict(inherited=dict(previous_response_id='prev', items=[prior]))
+lookup = dict(body, input='next', stream=True)
+try:
+    response_client_calls(answer, request=lookup, tool_history=history)
+except ResponseStreamProtocolError as error:
+    assert 'Invalid tool result content' in str(error)
+else:
+    raise AssertionError('Dispatched with conflicting retained media')
+event = dict(type='response.output_item.done', output_index=0, item=prior, sequence_number=3)
+cursor = ResponseStreamCursor('resp_a', 2)
+fallback = Mock()
+try:
+    read_response_terminal([event], cursor=cursor, request=lookup, retrieve_stored=fallback)
+except ResponseStreamProtocolError as error:
+    assert 'tool result' in str(error)
+    assert not fallback.mock_calls and cursor.sequence_number == 2 and not cursor.terminal
+else:
+    raise AssertionError('Read through an invalid tool event')
+prior['output'][0].pop('image_url')
+assert response_client_calls(answer, request=lookup, tool_history=history) == [call]
 """
 
 NODE_READER = """
 import assert from 'node:assert/strict';
-import {responseClientCalls, ResponseStreamProtocolError, ResponseStreamCursor, resumeStoredResponse} from './tools/serve_responses/stream_client.mjs';
+import {responseClientCalls, ResponseStreamProtocolError, ResponseStreamCursor, resumeStoredResponse, readResponseTerminal} from './tools/serve_responses/stream_client.mjs';
 for (const path of process.argv.slice(1)) await import('./' + path);
 const call = {type:'function_call', id:'fc_a', call_id:'call_a', name:'lookup', arguments:'{}', status:'completed'};
 const reply = {object:'response', id:'resp_a', status:'completed', output:[call]};
@@ -178,4 +200,16 @@ for (const beta of [false,true]) {
     error => error instanceof ResponseStreamProtocolError && /Invalid tool result content/.test(error.message));
   assert.deepEqual([cursor.sequence_number,cursor.terminal],[2,false]);
 }
+const prior = {...old,id:'prior',status:'completed'};
+const toolHistory = {inherited:{previous_response_id:'prev',items:[prior]}};
+const lookup = {...body,input:'next',stream:true};
+assert.throws(() => responseClientCalls(answer,{request:lookup,toolHistory}),/Invalid tool result content/);
+const event = {type:'response.output_item.done',output_index:0,item:prior,sequence_number:3};
+const cursor = new ResponseStreamCursor('resp_a',2);
+let reads = 0;
+await assert.rejects(readResponseTerminal([event],{cursor,request:lookup,retrieveStored:() => { reads++; }}),
+  error => error instanceof ResponseStreamProtocolError && /tool result/.test(error.message));
+assert.deepEqual([cursor.sequence_number,cursor.terminal,reads],[2,false,0]);
+delete prior.output[0].image_url;
+assert.deepEqual(responseClientCalls(answer,{request:lookup,toolHistory}),[call]);
 """
