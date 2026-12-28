@@ -103,6 +103,7 @@ class MeasuredModel(unittest.TestCase):
         import json
         from tools.serve_live import responses_acceptance as live
         from tools.serve_recovery import bundle
+        from tools.serve_recovery.ledger import LedgerError
 
         def digest(rows):
             data = json.dumps(rows, sort_keys=True, separators=(',', ':')).encode()
@@ -124,7 +125,7 @@ class MeasuredModel(unittest.TestCase):
                            model_files=metadata, content=dict(format='q4t-model-content-v1',
                                                              files=len(files), sha256=digest(files)))
             self.assertEqual(live.measured_assets(str(root), receipt), assets)
-            with self.assertRaisesRegex(RuntimeError, 'incomplete native model'):
+            with self.assertRaisesRegex(LedgerError, 'incomplete native model'):
                 live.current_model_assets(str(root), assets)
             for bad in (dict(model_dir=str(root.parent)), dict(model_files={}),
                         dict(content=dict(receipt['content'], files=1)),
