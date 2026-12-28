@@ -5,6 +5,46 @@
 这里提供应用客户端、独立的数值参考、预填充成本估算和本机 Chat 小型负载工具。
 工具与服务安装分离，不启动、停止、安装或升级模型和服务。
 
+## 写入失联后先核对
+
+先停自动重试和跳转，在本地保留原账户、请求、资源 ID、操作键、父对象、选择器和断点。
+查询时只用**路径模板**，不要传凭据或真实 ID。用 Python 3.11 或更高版本运行
+[recovery.py](tools/recovery.py)，只需同目录的[三份公开合同表](tools/recovery_index)，
+无需网络、SDK 或 Git。
+
+```bash
+python3 -ISB tools/recovery.py --summary
+python3 -ISB tools/recovery.py --method DELETE --path '/responses/{response_id}?beta=true' --sdk node-6.34.0
+python3 -ISB tools/recovery.py --method POST --path '/v1/evals/{eval_id}/runs/{run_id}/cancel' --sdk python-2.8.1
+```
+
+按 `--summary` 中的完整版本查询。仅 HTTP 方法大小写和开头的 `/v1` 可变。
+`--guide` 列出 120 个首次发送组合，`--dump` 包含所有 1,434 行，也保留没有观测的项。
+三份表沿用 [rev794 声明、恢复与错误索引](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f43b9b1432edb6f5e5a5962078ab4ccb4593d7bd/docs/evidence/serve-loss-read-index-20261222)
+以及[首次发送指南](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/f43b9b1432edb6f5e5a5962078ab4ccb4593d7bd/docs/evidence/serve-compute-selectors-20261221/guide.csv)。
+9,150 条观测来自离线及实机，需分看 `declaration`、`observed_access` 和 `sources`。
+`newer_*` 指向后续证据，使用新能力前核对实际部署。
+
+`read_after_loss.sdk_access` 是 SDK 提供的 GET 业务入口。使用同版 SDK 和
+`read_after_loss.target` 再查 `GET`，在 `contract.observed_access` 中核对该 GET
+所有记录的实际访问方式。上例 Evals 的业务入口为 `resource`，配对读取实际使用 `sdk_get`。
+`paired_observations` 汇总各入口的相关读取，`total_get_observations` 也包含该 GET 的其他用途。
+如需了解当前状态，用原客户端显式读取一次。
+
+* 丢失确认后，`read_after_loss` 只列能显式查询**当前状态**的 GET。beta 删除须保留
+  `?beta=true`，读到 404 也不能确认哪次操作生效。取消后查同一任务并核对状态拼写。
+  搜索活动无法重建结果页，再搜可能延长保留期。空值表示本指南没有提供对应建议。
+  结果未知时保留未决操作，不依据查询自动重发。
+* **首次发送前**，在同一份工具仓源码按 `first_send.direct_first_send` 选取 Python 同步、
+  异步或 Node 入口之一。19 个单次方法和 beta 删除合计 20 个方法。压缩与计数的
+  `beta` 和多代理头选项（`multi_agent` 或 `multiAgent`）分别设置。删除使用原完整目标。
+  已发送的操作沿用原客户端。
+* 真实客户端使用对应 SDK。Python 的类型化压缩和程序读取器使用 Pydantic 2。
+  Node 使用支持 JSON 原文上下文的 22 或更新版。客户端源码和声明沿用
+  [同版引擎仓](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f43b9b1432edb6f5e5a5962078ab4ccb4593d7bd/tools)
+  的 MIT 许可。新增文件仅随源码提供，下列四套归档内容不变。原始回放与需要历史夹具的
+  5 项压缩测试留在引擎仓。
+
 ## Chat 和 Responses 客户端
 
 仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8f21a5f34d52e7229533e321c7829439fb340e37/docs/evidence/serve-speech-contract-20261228/README.md)

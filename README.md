@@ -6,6 +6,59 @@ Build application clients, run numerical references, explore prefill costs or se
 workload independently of the Qwen4-Thor server installation. No tool starts,
 stops, installs or upgrades a model or a service.
 
+## Check a lost write before doing anything else
+
+Stop automatic retries and redirects. Retain the original account, request,
+resource ID, operation key, parent, selectors and checkpoint locally. Use **path
+templates** here. Never pass credentials or real IDs. The lookup needs just
+Python 3.11+ and [three public reference tables](tools/recovery_index) beside
+[recovery.py](tools/recovery.py). It performs no network, SDK or Git operations.
+
+```bash
+python3 -ISB tools/recovery.py --summary
+python3 -ISB tools/recovery.py --method DELETE --path '/responses/{response_id}?beta=true' --sdk node-6.34.0
+python3 -ISB tools/recovery.py --method POST --path '/v1/evals/{eval_id}/runs/{run_id}/cancel' --sdk python-2.8.1
+```
+
+Use the exact version from `--summary`. Only the HTTP verb's case and the
+leading `/v1` are optional variations. `--guide` lists 120 first-send
+combinations. `--dump` includes all 1,434 rows, including those with no
+observations. These reference tables preserve the
+[rev794 declaration, recovery and error indexes](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f43b9b1432edb6f5e5a5962078ab4ccb4593d7bd/docs/evidence/serve-loss-read-index-20261222)
+and the [first-send guide](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/f43b9b1432edb6f5e5a5962078ab4ccb4593d7bd/docs/evidence/serve-compute-selectors-20261221/guide.csv).
+The 9,150 observations mix offline and device sources. Check `declaration`,
+`observed_access` and `sources` separately. `newer_*` fields point to later
+evidence. Check the actual deployment before using a later capability.
+
+`read_after_loss.sdk_access` describes the GET method exposed by the SDK.
+Look up `read_after_loss.target` with `GET` and the same SDK to see
+`contract.observed_access` across the GET records. For the Evals example
+the business method is `resource` and the paired reads used `sdk_get`.
+`paired_observations` counts the relevant reads across access paths.
+`total_get_observations` also includes unrelated uses of that GET.
+If you need current state, make one explicit read with the original client.
+
+* After a lost reply, `read_after_loss` points only to an explicit GET for
+  **current state**. For beta deletion, keep `?beta=true`. Even a 404 cannot
+  establish which write took effect. For cancellations check the original
+  job and the exact status spelling. Search activity cannot reconstruct the
+  page and another search can extend retention. A null field supplies no
+  recommendation. Keep uncertain operations pending and never resend on the
+  strength of a lookup.
+* Before the **first** send, use `first_send.direct_first_send` in the same
+  tools source checkout. Choose one Python function (sync or async) or the
+  Node export. The 19 single-attempt methods plus beta deletion give 20
+  methods. For compact and input counting set `beta` separately from the
+  multi-agent header option (`multi_agent` or `multiAgent`). Use the original
+  full target for deletion. Keep in-flight operations on their original clients.
+* Real clients require the corresponding SDK. Typed Python compact and
+  program readers use Pydantic 2. Use Node 22+ with JSON source context.
+  The MIT client sources and declarations come from the same
+  [engine tree](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f43b9b1432edb6f5e5a5962078ab4ccb4593d7bd/tools).
+  The new files ship in the source checkout only. The four archives below
+  retain their original contents. The engine retains the original replay
+  cases, including five compact tests that read archived fixtures.
+
 ## Chat and Responses clients
 
 Use this repository alone to build a release lookup client or reproduce the
