@@ -275,6 +275,23 @@ def source_delta(repo, base, commit, *, discover_receipts=False):
     return delta
 
 
+def issuance(repo, commit, path):
+    """A mode change to the same receipt blob does not issue new evidence."""
+    blob = repo.files(commit, [path])[path]
+    while True:
+        entry = repo.git('log', '-1', '--no-renames', '--format=%H %P',
+                         commit, '--', path).decode().split()
+        if not entry:
+            raise ValueError('Missing issuance history: ' + path)
+        changed, *parents = entry
+        inherited = [p for p in parents if repo.files(p, [path]).get(path) == blob]
+        if not inherited:
+            return changed
+        if len(inherited) != 1:
+            raise ValueError('Ambiguous receipt ancestry: ' + path)
+        commit = inherited[0]
+
+
 def review(repository, commit, supplements=(), *, since_commit=None, discover_receipts=False,
            sources=None):
     repo = Snapshot(repository, sources=sources)
@@ -337,7 +354,7 @@ def review(repository, commit, supplements=(), *, since_commit=None, discover_re
                 row['inputs'].keys() & row['artifacts'].keys() or
                 type(row.get('level')) is not int or row['level'] not in (1, 2)):
             raise ValueError('Malformed evidence mapping: ' + path)
-        issued = repo.git('log', '-1', '--no-renames', '--format=%H', commit, '--', path).decode().strip()
+        issued = issuance(repo, commit, path)
         expected = row['inputs'] | row['artifacts']
         original_modes, current_modes = {}, {}
         pins = repo.hashes(issued, {*expected, path}, modes=original_modes)

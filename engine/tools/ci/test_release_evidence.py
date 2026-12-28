@@ -53,6 +53,30 @@ class EvidenceTests(unittest.TestCase):
         self.write(evidence.GOALS, dict(execution_queue=dict(
             conditional_deployment_blockers=[self.queue])))
 
+    def test_receipt_chmod_cannot_reissue_a_moved_verifier(self):
+        from types import SimpleNamespace
+        self.git('config', 'core.filemode', 'true')
+        sources = {self.base: {}}
+        for name in (self.name, self.proof):
+            (self.repo / name).unlink()
+        self.write(self.first, dict(self.row, level=1))
+        issued = self.commit()
+        for n in (0o755, 0o644):
+            (self.repo / self.first).chmod(n)
+            tip = self.commit()
+            if n == 0o755:
+                executable = tip
+        for rev, mode in ((issued, '100644'), (executable, '100755'), (tip, '100755')):
+            sources[rev] = {self.name: SimpleNamespace(mode=mode, digest=self.pin),
+                            self.proof: SimpleNamespace(mode=mode, digest=self.result)}
+        for commit in (executable, tip):
+            report = evidence.review(self.repo, commit, since_commit=issued,
+                                     sources=sources.__getitem__)
+            row = report['receipts'][self.first]
+            self.assertEqual(row['commit'], issued)
+            self.assertEqual(row['changed_inputs'], [self.name])
+            self.assertEqual(row['changed_artifacts'], [self.proof])
+
     def test_split_sources_bind_modes_and_original_issuers(self):
         from types import SimpleNamespace
 
