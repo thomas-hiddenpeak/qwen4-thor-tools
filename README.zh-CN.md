@@ -40,7 +40,7 @@ python3 -ISB tools/recovery.py --method POST --path '/v1/evals/{eval_id}/runs/{r
   `beta` 和多代理头选项（`multi_agent` 或 `multiAgent`）分别设置。删除使用原完整目标。
   已发送的操作沿用原客户端。
 * 真实客户端使用对应 SDK。Python 的类型化压缩和程序读取器使用 Pydantic 2。
-  Node 使用支持 JSON 原文上下文的 22 或更新版。[MIT 客户端源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/3ec9674a1405a9a57a1c2bda7714310d2e710abf/tools)
+  Node 使用支持 JSON 原文上下文的 22 或更新版。[MIT 客户端源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/8252ffdca5034d48aeb5cb71f2156e2b1b900e7b/tools)
   中的 Python 读取器会在首次创建请求副本时固定 SDK 适配器暴露的默认请求头。
   一次操作内保持租户、项目和传输不变。原始回放留在引擎仓。
 
@@ -66,17 +66,24 @@ Node 使用 22 或更新版本及对应 SDK。参见[已验证版本和检查项
 
 ## Chat 和 Responses 客户端
 
-仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7283f0e8354fd227ea761eee8a2fa1f509142e0d/docs/evidence/serve-background-client-20261228/README.md)
+仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/9ca80121dec545de0ac8f721ba726788c13671e4/docs/evidence/serve-turn-client-20261228/README.md)
 相同的三份客户端归档。服务端可脱离这些应用客户端运行。请从可信、干净的 Git 检出开始，浅克隆也可使用。
 在 Linux 上打包需要 Python 3.11 或更新版本、支持 `archive --mtime` 的 Git 和 GNU gzip。
 无需引擎仓、模型、运行中的服务或已安装的 OpenAI SDK。
 
 | 包 | 选择方式 | 文件数 | SHA-256 前缀 |
 |---|---|---:|---|
-| 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `21b2f0e1a886` |
-| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `43c2b04aea1c` |
-| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `d981b5277705` |
-| 可恢复的两轮发行记录查询 | `--release-lookup` | 14 | `66bd3e7060a5` |
+| 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `7a7a97dce2d4` |
+| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `a70f85c7ff8a` |
+| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `0fe12979c29b` |
+| 可恢复的两轮发行记录查询 | `--release-lookup` | 14 | `1d2f14555c4f` |
+
+Responses 读取器会在交付工具或推进游标前核对 `input_transformations` 的可见来源、顺序和前后一致性。
+不要将这个仅输出字段写回创建请求。MCP 审批决定会开启新一轮。活跃 `wait_agent` 接收的子消息保持在本轮。
+排队和执行中的 JSON 回包在交出轮询 ID 前也须匹配原历史。保留完整模板、引用原件和已知历史以核对来源。只有前序 ID 时无法重建完整历史。rev798 和旧队列可能没有该字段。
+前台 JSON 创建后可从头按 SSE 查回。中断后沿用已核对的游标。后台仅在创建时指定 `stream=true` 才能按 SSE 查回，其他后台任务用 JSON。
+保留原始请求和键。新读取器支持旧断点。核对 `current_turn` 完整快照或观察到省略记录时签发 `q4t_rc5`，
+[前版](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/ce0a36975a4bdda2fdf4df189e8729ec77506764)不能打开它。在途操作请保留签发版本。
 
 Responses 读取器在交付工具或查回前校验原始 `background_options`。保存完整的请求、键和断点。
 `2h` 和 `8h` 要求后台、标准处理和非流式。关联标识不引用对话历史。
@@ -84,7 +91,7 @@ Responses 读取器在交付工具或查回前校验原始 `background_options`�
 
 十文件包不含 Chat 辅助模块。已存 Chat 操作请选择包含 Chat 辅助模块的包。
 使用完整归档并保留原始相对路径。包内包含 Python 模块、Node ES 模块和 Responses 的
-TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7283f0e8354fd227ea761eee8a2fa1f509142e0d/docs/evidence/serve-background-client-20261228/README.md#在途操作与回退)。
+TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/9ca80121dec545de0ac8f721ba726788c13671e4/docs/evidence/serve-turn-client-20261228/README.md#在途操作与回退)。
 
 ```sh
 python3 -IB tools/client_handoff.py --build
@@ -104,8 +111,8 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 ```
 
 [clients.json](clients.json) 记录完整摘要、上游源码提交和交付回执。
-前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/3ec9674a1405a9a57a1c2bda7714310d2e710abf/tools)逐字节相同。
-核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7283f0e8354fd227ea761eee8a2fa1f509142e0d/tools/ci/client_handoff.py)。
+前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/8252ffdca5034d48aeb5cb71f2156e2b1b900e7b/tools)逐字节相同。
+核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/9ca80121dec545de0ac8f721ba726788c13671e4/tools/ci/client_handoff.py)。
 保留 [MIT 许可](LICENSE) 和源码中的 Unicode 声明。后续更新时成组替换匹配的源码和回执。
 已有操作沿用签发包、原请求与断点。前三套包可从该操作最初的引擎交接记录取回相同 SHA-256 的完整归档。
 不能为修复安装而重发写入。
@@ -125,7 +132,7 @@ Python 收据程序，服务端无需运行该程序。
    保留原始字节。读取器要求第 4 至 6 行依次为 publication 开头、PASS 状态和版本号。
    回答对应这份记录。如需确认服务当前状态，请另行检查。
 3. 从解包根目录运行应用，准备私有父目录 `.q4t-work/` 或 `build/`。在其下选择未占用的操作路径，
-   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/3ec9674a1405a9a57a1c2bda7714310d2e710abf/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
+   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8252ffdca5034d48aeb5cb71f2156e2b1b900e7b/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
    配置匹配的 SDK 和服务的创建回执能力。两个查询类位于
    `tools/examples/response_project_receipt.py` 与 `tools/examples/js/response_project_receipt.mjs`。
 
@@ -147,7 +154,7 @@ Python 收据程序，服务端无需运行该程序。
 请保留完整请求和对应提示版本。提示展开后，本轮用户直接输入至少两张图片时开启自动压缩。
 引用的历史和工具结果中的图片不计入。即使原设置不全，已知本轮有两张直接输入的图片时，完成回包也须保留具体开关。
 读取器会核对已生效的图像策略，并将已确认的开关
-写入 `q4t_rc4` 断点，恢复时继续核对。旧读取器无法打开这种断点。
+写入 `q4t_rc4` 或 `q4t_rc5` 断点，恢复时继续核对。旧读取器无法打开这种断点。
 
 Responses 的续流与完整重放 GET 会传递原请求中显式指定的
 `stream_options.include_obfuscation`。省略时沿用服务默认填充。该选项只用于 `stream: true`，

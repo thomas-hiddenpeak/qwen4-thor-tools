@@ -53,7 +53,7 @@ If you need current state, make one explicit read with the original client.
   full target for deletion. Keep in-flight operations on their original clients.
 * Real clients require the corresponding SDK. Typed Python compact and
   program readers use Pydantic 2. Use Node 22+ with JSON source context.
-  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/3ec9674a1405a9a57a1c2bda7714310d2e710abf/tools)
+  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/8252ffdca5034d48aeb5cb71f2156e2b1b900e7b/tools)
   include updated Python readers that freeze defaults exposed by an SDK
   adapter on its first request copy. Keep the same tenant, project and
   transport throughout an operation. The engine retains the original replays.
@@ -89,7 +89,7 @@ when issued from that revision. Keep shared headers unchanged.
 
 Use this repository alone to build a release lookup client or reproduce the
 three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7283f0e8354fd227ea761eee8a2fa1f509142e0d/docs/evidence/serve-background-client-20261228/README.md).
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/9ca80121dec545de0ac8f721ba726788c13671e4/docs/evidence/serve-turn-client-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -97,10 +97,28 @@ running service or installed OpenAI SDK.
 
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
-| Single-turn Chat and Responses readers | Default | 8 | `21b2f0e1a886` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `43c2b04aea1c` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `d981b5277705` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `66bd3e7060a5` |
+| Single-turn Chat and Responses readers | Default | 8 | `7a7a97dce2d4` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `a70f85c7ff8a` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `0fe12979c29b` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `1d2f14555c4f` |
+
+Before releasing tools or advancing a cursor, Responses readers check
+the visible sources and order of `input_transformations` across events.
+Keep this output field out of the original request. An MCP approval decision
+starts a user turn. A child reply consumed by a pending `wait_agent` stays
+in the same turn. Before returning a polling ID, the reader also checks
+queued and in-progress JSON receipts against the original history.
+Keep the complete template, referenced items and known
+history to verify the source. A previous ID alone
+cannot establish hidden history. rev798 and older queues can omit this field.
+For a foreground JSON creation, read the journal from the beginning over
+SSE and resume with a verified cursor. To retrieve background jobs over
+SSE, create them with `stream=true`. Otherwise use JSON. Keep the original
+request and key. These readers accept earlier checkpoints. They issue
+`q4t_rc5` for a turn receipt or a full `current_turn` snapshot, even if
+the field is absent. The
+[previous version](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/ce0a36975a4bdda2fdf4df189e8729ec77506764)
+cannot open it. Keep the issuing version for unfinished operations.
 
 Responses readers validate the original `background_options` before tool
 handoff or recovery. Keep the full request, key and checkpoint. Both `2h`
@@ -113,7 +131,7 @@ The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7283f0e8354fd227ea761eee8a2fa1f509142e0d/docs/evidence/serve-background-client-20261228/README.md#在途操作与回退)
+[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/9ca80121dec545de0ac8f721ba726788c13671e4/docs/evidence/serve-turn-client-20261228/README.md#在途操作与回退)
 when supplying a live SDK client.
 
 ```sh
@@ -137,9 +155,9 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/3ec9674a1405a9a57a1c2bda7714310d2e710abf/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/8252ffdca5034d48aeb5cb71f2156e2b1b900e7b/tools)
 byte for byte. The verifier adapts the
-[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/7283f0e8354fd227ea761eee8a2fa1f509142e0d/tools/ci/client_handoff.py).
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/9ca80121dec545de0ac8f721ba726788c13671e4/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
@@ -171,7 +189,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/3ec9674a1405a9a57a1c2bda7714310d2e710abf/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/8252ffdca5034d48aeb5cb71f2156e2b1b900e7b/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
@@ -207,7 +225,7 @@ expansion. Images from resolved history and tool results do not count.
 Even with partial settings, two known images require a concrete mode in
 the completed response.
 When the reader observes a resolved compression mode, it checks that mode
-on resume and saves it in `q4t_rc4` checkpoints. Older readers cannot
+on resume and saves it in `q4t_rc4` or `q4t_rc5` checkpoints. Older readers cannot
 open these checkpoints.
 
 A Responses streaming GET now carries an explicit

@@ -139,6 +139,33 @@ call = dict(type='function_call', id='fc_a', call_id='call_a', name='lookup', ar
 reply = dict(object='response', id='resp_a', status='completed', output=[call])
 request = dict(input='Q', tools=[dict(type='function', name='lookup')], prompt_cache_key='project')
 assert response_client_calls(dict(reply, prompt_cache_key='project'), request=request) == [call]
+removed = dict(id='rs_old', type='reasoning', action='removed', reason='turn_boundary')
+turns = dict(reasoning=dict(context='current_turn'), tools=request['tools'],
+             input=[dict(type='reasoning', id='rs_old', summary=[dict(type='summary_text', text='prior')]),
+                    dict(role='user', content='next')])
+receipt = dict(reply, reasoning=turns['reasoning'], input_transformations=[removed])
+assert response_client_calls(receipt, request=turns) == [call]
+for bad in (None, [], [dict(removed, id='rs_edited')], [dict(removed, text='extra')], [removed, removed]):
+    try:
+        response_client_calls(dict(receipt, input_transformations=bad), request=turns)
+    except ResponseStreamProtocolError:
+        pass
+    else:
+        raise AssertionError('Released a tool with inconsistent input transformations')
+prior = dict(previous_response_id='resp_prior')
+try:
+    response_client_calls(dict(receipt, **prior), request=dict(turns, input='Q', **prior),
+                          tool_history=dict(inherited=dict(prior, items=[])))
+except ResponseStreamProtocolError as error:
+    assert 'input transformations' in str(error)
+else:
+    raise AssertionError('An explicitly empty prior turn has no removable ID')
+proposal = dict(type='mcp_approval_request', id='ask', server_label='project', name='read', arguments='{}')
+decision = dict(type='mcp_approval_response', approval_request_id='ask', approve=True)
+approval = dict(turns, input=[turns['input'][0], proposal, decision],
+                tools=[dict(type='mcp', server_label='project')], tool_choice='none')
+executed = dict(proposal, type='mcp_call', id='m', approval_request_id='ask', status='completed', output='ok')
+assert response_client_calls(dict(receipt, output=[executed]), request=approval) == []
 window = dict(input='Q', tools=request['tools'], background_options=dict(completion_window='2h'))
 assert response_client_calls(dict(reply, background=True), request=dict(window, background=True)) == [call]
 try:
@@ -320,6 +347,23 @@ const call = {type:'function_call', id:'fc_a', call_id:'call_a', name:'lookup', 
 const reply = {object:'response', id:'resp_a', status:'completed', output:[call]};
 const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};
 assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
+const removed = {id:'rs_old',type:'reasoning',action:'removed',reason:'turn_boundary'};
+const turns = {reasoning:{context:'current_turn'},tools:request.tools,
+  input:[{type:'reasoning',id:'rs_old',summary:[{type:'summary_text',text:'prior'}]},{role:'user',content:'next'}]};
+const receipt = {...reply,reasoning:turns.reasoning,input_transformations:[removed]};
+assert.deepEqual(responseClientCalls(receipt,{request:turns}),[call]);
+for (const bad of [null,[],[{...removed,id:'rs_edited'}],[{...removed,text:'extra'}],[removed,removed]])
+  assert.throws(() => responseClientCalls({...receipt,input_transformations:bad},{request:turns}),
+    ResponseStreamProtocolError);
+const priorTurn = {previous_response_id:'resp_prior'};
+assert.throws(() => responseClientCalls({...receipt,...priorTurn},{request:{...turns,input:'Q',...priorTurn},
+  toolHistory:{inherited:{...priorTurn,items:[]}}}),/input transformations/);
+const turnProposal = {type:'mcp_approval_request',id:'ask',server_label:'project',name:'read',arguments:'{}'};
+const turnDecision = {type:'mcp_approval_response',approval_request_id:'ask',approve:true};
+const approvalTurn = {...turns,input:[turns.input[0],turnProposal,turnDecision],
+  tools:[{type:'mcp',server_label:'project'}],tool_choice:'none'};
+const executedTurn = {...turnProposal,type:'mcp_call',id:'m',approval_request_id:'ask',status:'completed',output:'ok'};
+assert.deepEqual(responseClientCalls({...receipt,output:[executedTurn]},{request:approvalTurn}),[]);
 const windowRequest = {input:'Q',tools:request.tools,background_options:{completion_window:'8h'}};
 assert.deepEqual(responseClientCalls({...reply,background:true},{request:{...windowRequest,background:true}}),[call]);
 assert.throws(() => responseClientCalls({...reply,background:true,service_tier:'priority'},
