@@ -139,6 +139,28 @@ call = dict(type='function_call', id='fc_a', call_id='call_a', name='lookup', ar
 reply = dict(object='response', id='resp_a', status='completed', output=[call])
 request = dict(input='Q', tools=[dict(type='function', name='lookup')], prompt_cache_key='project')
 assert response_client_calls(dict(reply, prompt_cache_key='project'), request=request) == [call]
+image = dict(input_tokens=0, input_tokens_details=dict(text_tokens=0, image_tokens=0),
+             output_tokens=0, total_tokens=0)
+report = dict(image_gen=image, web_search=dict(num_requests=0))
+assert response_client_calls(dict(reply, prompt_cache_key='project', tool_usage=report), request=request) == [call]
+for bad in (None, dict(report, web_search=dict(num_requests=-1)), dict(report, image_gen=dict(image, total_tokens=1))):
+    try:
+        response_client_calls(dict(reply, prompt_cache_key='project', tool_usage=bad), request=request)
+    except ResponseStreamProtocolError as error:
+        assert 'hosted tool usage' in str(error)
+    else:
+        raise AssertionError('Released a tool with invalid hosted usage')
+from tools.serve_responses.stream_client import read_response_terminal, ResponseStreamCursor
+initial = ResponseStreamCursor()
+invalid_end = dict(type='response.completed', sequence_number=0, response=dict(
+    object='response', status='completed', id='resp_wrong', output=[], tool_usage=None))
+try:
+    read_response_terminal([invalid_end], cursor=initial)
+except ResponseStreamProtocolError as error:
+    assert 'hosted tool usage' in str(error)
+    assert (initial.response_id, initial.sequence_number, initial.terminal) == (None, None, False)
+else:
+    raise AssertionError('Accepted terminal with invalid hosted usage')
 removed = dict(id='rs_old', type='reasoning', action='removed', reason='turn_boundary')
 turns = dict(reasoning=dict(context='current_turn'), tools=request['tools'],
              input=[dict(type='reasoning', id='rs_old', summary=[dict(type='summary_text', text='prior')]),
@@ -347,6 +369,19 @@ const call = {type:'function_call', id:'fc_a', call_id:'call_a', name:'lookup', 
 const reply = {object:'response', id:'resp_a', status:'completed', output:[call]};
 const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};
 assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
+const imageUsage = {input_tokens:0,input_tokens_details:{text_tokens:0,image_tokens:0},
+  output_tokens:0,total_tokens:0};
+const report = {image_gen:imageUsage,web_search:{num_requests:0}};
+assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project',tool_usage:report},{request}),[call]);
+for (const bad of [null,{...report,web_search:{num_requests:-1}},{...report,image_gen:{...imageUsage,total_tokens:1}}])
+  assert.throws(() => responseClientCalls({...reply,prompt_cache_key:'project',tool_usage:bad},{request}),
+    error => error instanceof ResponseStreamProtocolError && /hosted tool usage/.test(error.message));
+const initial = new ResponseStreamCursor();
+const invalidEnd = {type:'response.completed',sequence_number:0,
+  response:{object:'response',status:'completed',id:'resp_wrong',output:[],tool_usage:null}};
+await assert.rejects(readResponseTerminal([invalidEnd],{cursor:initial}),
+  error => error instanceof ResponseStreamProtocolError && /hosted tool usage/.test(error.message));
+assert.deepEqual([initial.response_id,initial.sequence_number,initial.terminal],[null,null,false]);
 const removed = {id:'rs_old',type:'reasoning',action:'removed',reason:'turn_boundary'};
 const turns = {reasoning:{context:'current_turn'},tools:request.tools,
   input:[{type:'reasoning',id:'rs_old',summary:[{type:'summary_text',text:'prior'}]},{role:'user',content:'next'}]};

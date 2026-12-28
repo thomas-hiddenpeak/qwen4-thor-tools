@@ -1,25 +1,25 @@
 {
-  "engine_source": "8252ffdca5034d48aeb5cb71f2156e2b1b900e7b",
-  "engine_delivery": "9ca80121dec545de0ac8f721ba726788c13671e4",
+  "engine_source": "4e219a4d8f220774b83c3930713cc2f7ef668911",
+  "engine_delivery": "60829a3e7e3ceca58d469d80828418048fbdaa6a",
   "archives": {
     "reader": {
-      "receipt": "docs/evidence/serve-turn-client-20261228/readback.json",
-      "sha256": "7a7a97dce2d4c7f710da808e8243a2260efb1cbfa2b9956b100ef0bd07dd5cba"
+      "receipt": "docs/evidence/serve-tool-usage-20261228/readback.json",
+      "sha256": "f696a63de05be1bf1eb414da32f72d5e2ecc445162de17f5cdfa73e40845784f"
     },
     "followup": {
-      "receipt": "docs/evidence/serve-turn-client-followup-20261228/readback.json",
-      "sha256": "a70f85c7ff8a7f2c60181e295af76322391771bd9f9cc07d3e37ae9267d2adbf"
+      "receipt": "docs/evidence/serve-tool-usage-followup-20261228/readback.json",
+      "sha256": "7a3b25b91f2337fbbc82bcad1a8552ba8717d9bb62b6c5ade31a10ed9c02b5a2"
     },
     "title": {
-      "receipt": "docs/evidence/serve-turn-client-title-20261228/readback.json",
-      "sha256": "0fe12979c29b7181c53419d5ef2f70218ed7f9e79ef6259f0e52b429d16985fb"
+      "receipt": "docs/evidence/serve-tool-usage-title-20261228/readback.json",
+      "sha256": "5902bd3415fe07a41623e883bf1ff4d42c0afe3ad28f544e083f19ef47c9b250"
     },
     "lookup": {
       "upstream_before_extraction": {
         "tools/project_tasks/store.py": "eee1356e67ab93b59860f679050cd77ddea13d49588fefc2e25099fb2d33f99a",
         "tools/project_tasks/errors.py": "dc74cafd2a5263c8a819dbcd79100f74086ae7a64975da100a0b371e374ae163"
       },
-      "sha256": "1d2f14555c4f5d9d140a81771c4abcb33c81924857f6e47c595d5f7b510272da"
+      "sha256": "c98d9ea2a8ec0b7d4749bb831c492872a88508ec1ad2d0f30f06d995700a83e3"
     }
   },
   "files": {
@@ -37,8 +37,8 @@
     "tools/project_tasks/errors.py": "b3cf3c7077416cae4357b5544147b3af5d0f7fc08b51b02ef2a75a1cc9612075",
     "tools/project_tasks/store.py": "465ee6765f86d813741876924ba6c7bb98ce286cd3f66d413d30519d5a81f0ee",
     "tools/serve_responses/stream_client.d.mts": "0bc82e15898dd6a3bad91b75a946b831cf76b5d8bda4c90411900d70a42d3747",
-    "tools/serve_responses/stream_client.mjs": "e15b3d9e166bb1ccbc64f0b51649d8f3a58d2ee546477a4b369f0d3ad14120fd",
-    "tools/serve_responses/stream_client.py": "5e7b4802a98a3cfdacbd07a5c3660f5a08b1539260a01e8362e1314887bada3b",
+    "tools/serve_responses/stream_client.mjs": "fdac2b0d1e3c50205bf56f1ff7c5af769574f4faad7cdd3f667585edcaf35430",
+    "tools/serve_responses/stream_client.py": "5dd115a40b23dc163cea97df0c67ba45c80f8ee2a5b502de4c8dcd630cf2f6ff",
     "tools/serve_responses/tool_input_recovery.d.mts": "512d12634f582013ad1aaf21c1121708b7eb5b773c91e7d9e459360e69f26a76",
     "tools/serve_responses/tool_input_recovery.mjs": "2b9ed01c29f49f49e7be517e28120abf3a5dd9980bb95b9e44128e28b9c0e114",
     "tools/serve_responses/tool_input_recovery.py": "37105ab3545354c336373922637403cbe7bf3d6b6ace57e7682a9e4eb962850c",
