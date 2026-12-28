@@ -89,7 +89,9 @@ def replay(rows, binary):
                           text=True, timeout=30, check=True)
     for row, line in zip(rows, proc.stdout.splitlines(), strict=True):
         require(validator.is_valid(row['request']) is row['schema'], row['name'])
-        require(json.loads(line) == row['native'], row['name'])
+        # Python container equality equates False with 0 and True with 1.
+        require(json.dumps(json.loads(line), sort_keys=True) ==
+                json.dumps(row['native'], sort_keys=True), row['name'])
 
 
 if __name__ == '__main__':
