@@ -311,6 +311,52 @@ matching endpoint. Keep credentials out of arguments and URLs. For Thor
 development hold the [engine GPU lease](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/main/AGENTS.md)
 for the entire live validation. No command here starts a service.
 
+### Query project records with the Node SDK
+
+Use the source checkout for multi-round Chat queries over approved documents.
+The [command](tools/serve_protocol/query_project.py) runs the Node SDK in a
+child process. Python owns the journal and checks the recorded bytes and
+all tool arguments before it reads any document. This path is separate
+from the [two-turn release lookup](#recover-a-two-turn-release-lookup).
+The four existing archives are unchanged.
+
+Use Linux, Python 3.11+ and Node.js 22+ with JSON source context. Set
+`sdk` to the trusted package directory (e.g. `/app/node_modules/openai`)
+or the project root containing it (`/app`). The default SDK is 7.47.0.
+For 6.34.0, pass
+`--sdk-version 6.34.0`. No SDK is downloaded. Follow the data and access
+rules above. Set `base` to your approved local service and use a new
+journal path for each query.
+
+```sh
+run=.q4t-work/first-node-query
+python3 -IB tools/serve_protocol/query_project.py --help
+python3 -IB tools/serve_protocol/query_project.py \
+  --sdk-directory "$sdk" --base-url "$base" --directory "$run" \
+  --question 'Read docs/release.md and cite the lines giving the release number.'
+python3 -IB tools/examples/tool_recovery.py --directory "$run"
+```
+
+The default response is streamed. Use `--no-stream` for JSON. Supply
+`--protocol-sha256` to require an exact protocol digest. With the option
+omitted, both readers still check the advertised protocol and capabilities.
+For authenticated calls, construct `tools.serve_protocol.js_client.JsSdkClient`
+with `api_key=` and, when needed, `ca_file=`. Pass it as `client=` and use
+`client.base_url` in `tools.examples.project_query.run`. Keep secrets out of
+the command line, questions and URLs.
+
+A missing record is a tool result. An interrupted request can have an unknown
+outcome even when the previous tool results are durable. Wait for the writer
+to stop, then inspect the original journal offline. Do not resend a request
+or rerun a tool based only on a missing terminal. Check every returned citation
+and source hash before relying on an answer.
+
+Adapted from the [MIT-licensed engine bridge and test fixtures](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/1376674513d5ca0f551d30a4dc91206e5d3e9f9a/tools/serve_protocol).
+The [offline tests](tests/test_node_project.py) use an in-memory peer.
+To run them with an installed SDK, set `Q4T_PROJECT_TEST_SDK` to its directory
+and `Q4T_PROJECT_TEST_VERSION` to its exact version before running
+`python3 -IB -m unittest discover -v -s tests -p test_node_project.py`.
+
 ### Read Files pages and convert legacy function declarations
 
 | Task | Python | Node |
