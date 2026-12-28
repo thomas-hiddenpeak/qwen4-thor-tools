@@ -60,7 +60,7 @@ Node 使用 22 或更新版本及对应 SDK。参见[已验证版本和检查项
   查回失败时停止并对账，不可通过重发创建来确认结果。
 
 合成示例见 [Python](tests/direct/test_jobs.py) 和 [Node](tests/direct/test_jobs.mjs)。
-前版四套归档可用[原工具仓提交](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/a3deb78f2f8267d0f9c20cf7c2f3610ecd827062)还原。
+引入 Batch 与 Evals 之前的四套归档可用[原工具仓提交](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/a3deb78f2f8267d0f9c20cf7c2f3610ecd827062)还原。
 旧 Batch、Evals 操作若从[此前的引擎源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/7a1b33fb4bc299d78965b74cf8f14854dd73e0c8/tools/serve_responses)
 发起，仍使用该版并保持共享请求头不变。
 
@@ -84,7 +84,7 @@ Responses 读取器在交付工具或查回前校验原始 `background_options`�
 
 十文件包不含 Chat 辅助模块。已存 Chat 操作请选择包含 Chat 辅助模块的包。
 使用完整归档并保留原始相对路径。包内包含 Python 模块、Node ES 模块和 Responses 的
-TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/6c6c8d312cad3f4a7fbfb140d07f5e7246b82298/docs/evidence/serve-background-client-20261228/README.md#恢复前检查)。
+TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/6c6c8d312cad3f4a7fbfb140d07f5e7246b82298/docs/evidence/serve-background-client-20261228/README.md#在途操作与回退)。
 
 ```sh
 python3 -IB tools/client_handoff.py --build

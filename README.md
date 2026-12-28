@@ -80,7 +80,7 @@ corresponding SDK. See [tested versions and checks](https://github.com/thomas-hi
 
 See the synthetic [Python](tests/direct/test_jobs.py) and
 [Node](tests/direct/test_jobs.mjs) examples. Use the
-[previous tools revision](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/a3deb78f2f8267d0f9c20cf7c2f3610ecd827062)
+[tools revision before Batch and Evals were added](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/a3deb78f2f8267d0f9c20cf7c2f3610ecd827062)
 for its four original archives. Older Batch and Evals operations can use
 their original [engine sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/7a1b33fb4bc299d78965b74cf8f14854dd73e0c8/tools/serve_responses)
 when issued from that revision. Keep shared headers unchanged.
@@ -113,7 +113,7 @@ The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/6c6c8d312cad3f4a7fbfb140d07f5e7246b82298/docs/evidence/serve-background-client-20261228/README.md#恢复前检查)
+[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/6c6c8d312cad3f4a7fbfb140d07f5e7246b82298/docs/evidence/serve-background-client-20261228/README.md#在途操作与回退)
 when supplying a live SDK client.
 
 ```sh
