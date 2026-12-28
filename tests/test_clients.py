@@ -144,6 +144,13 @@ for bad in (reply, dict(reply, image=None), dict(reply, image=dict(context_compr
         assert 'image' in str(error)
     else:
         raise AssertionError('Released a tool despite a conflicting image policy')
+partial = dict(input=pair['input'], tools=request['tools'], previous_response_id='prev')
+try:
+    response_client_calls(dict(reply, previous_response_id='prev'), request=partial)
+except ResponseStreamProtocolError as error:
+    assert 'image' in str(error)
+else:
+    raise AssertionError('Two confirmed images require an effective policy')
 old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f', detail='auto')])
 body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
 answer = dict(reply, previous_response_id='prev')
@@ -213,6 +220,8 @@ assert.deepEqual(responseClientCalls({...reply,image:enabled},{request:pair}),[c
 for (const bad of [reply,{...reply,image:null},{...reply,image:{context_compression:'disabled'}}]) {
   assert.throws(() => responseClientCalls(bad,{request:pair}),/image/);
 }
+const partial = {input:pair.input,tools:request.tools,previous_response_id:'prev'};
+assert.throws(() => responseClientCalls({...reply,previous_response_id:'prev'},{request:partial}),/image/);
 const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f',detail:'auto'}]};
 const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
 const answer = {...reply,previous_response_id:'prev'};
