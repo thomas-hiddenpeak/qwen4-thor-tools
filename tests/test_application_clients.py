@@ -25,4 +25,5 @@ class ApplicationClients(unittest.TestCase):
         clean = {k: v for k, v in os.environ.items() if k not in ('NODE_OPTIONS', 'NODE_PATH')}
         cases = ['tests/test_files_client.mjs', 'tests/test_legacy_tools.mjs',
                  'tests/test_project_profile.mjs']
+        cases.extend(sorted((ROOT / 'tests/direct').glob('test_*.mjs')))
         subprocess.run(['node', '--test', *cases], cwd=ROOT, env=clean, check=True)
