@@ -53,7 +53,7 @@ If you need current state, make one explicit read with the original client.
   full target for deletion. Keep in-flight operations on their original clients.
 * Real clients require the corresponding SDK. Typed Python compact and
   program readers use Pydantic 2. Use Node 22+ with JSON source context.
-  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d1b94bfe4bb7c70f61c848cc6a1afadb4a1fed22/tools)
+  The [MIT client sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c9cd8f7e0ea79fc1b671fd4b64a1e13b4aa8bd92/tools)
   include updated Python readers that freeze defaults exposed by an SDK
   adapter on its first request copy. Keep the same tenant, project and
   transport throughout an operation. The engine retains the original replays.
@@ -89,7 +89,7 @@ when issued from that revision. Keep shared headers unchanged.
 
 Use this repository alone to build a release lookup client or reproduce the
 three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24499e9e108e77dd33024d0b0b296d6293c73de4/docs/evidence/serve-output-limit-20261228/README.md).
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/10713b9556905aad04947263fba6f22fedb6873b/docs/evidence/serve-output-limit-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -97,10 +97,10 @@ running service or installed OpenAI SDK.
 
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
-| Single-turn Chat and Responses readers | Default | 8 | `11c76d9ff01b` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `b3a0afd88c2f` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `6bf8a04eaa5e` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `d379bc701079` |
+| Single-turn Chat and Responses readers | Default | 8 | `4464ece8de69` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `e012aa29bad7` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `8f9a97660fc9` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `850cd95c7187` |
 
 Responses readers retain the effective `max_output_tokens`, even when omitted
 or null in the request. A progress notification may omit it. A full terminal
@@ -111,7 +111,9 @@ and numeric positions alone cannot establish a past limit. The
 [previous version](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/bae8d9e84b71f2eaf7dd7be13a6affd20425c161)
 cannot open this format. Keep the issuing version for existing operations.
 A standalone JSON read without a prior record cannot detect a change in
-the service-selected limit.
+the service-selected limit. A verified fallback GET for the same ID can
+establish that limit without advancing the stream position. A rejected
+lookup leaves the checkpoint unchanged.
 
 Responses readers check usage before returning tools, reporting a pending
 operation or advancing the cursor. Keep `tool_usage` out of the original
@@ -151,7 +153,7 @@ The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24499e9e108e77dd33024d0b0b296d6293c73de4/docs/evidence/serve-output-limit-20261228/README.md#在途操作与回退)
+[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/10713b9556905aad04947263fba6f22fedb6873b/docs/evidence/serve-output-limit-20261228/README.md#在途操作与回退)
 when supplying a live SDK client.
 
 ```sh
@@ -175,9 +177,9 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d1b94bfe4bb7c70f61c848cc6a1afadb4a1fed22/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/c9cd8f7e0ea79fc1b671fd4b64a1e13b4aa8bd92/tools)
 byte for byte. The verifier adapts the
-[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24499e9e108e77dd33024d0b0b296d6293c73de4/tools/ci/client_handoff.py).
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/10713b9556905aad04947263fba6f22fedb6873b/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
@@ -209,7 +211,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/d1b94bfe4bb7c70f61c848cc6a1afadb4a1fed22/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/c9cd8f7e0ea79fc1b671fd4b64a1e13b4aa8bd92/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
