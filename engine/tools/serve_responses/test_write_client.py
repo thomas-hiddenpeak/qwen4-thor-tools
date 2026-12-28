@@ -403,6 +403,45 @@ class InputPages(unittest.IsolatedAsyncioTestCase):
 
 
 class PageFields(unittest.IsolatedAsyncioTestCase):
+    async def test_input_call_ids_are_checked_before_page_progress(self):
+        limit = '🌱' * 64
+        prior = ['start']
+        first = dict(id='one', type='compaction', encrypted_content='stored')
+        fn = dict(type='function_call', name='read', arguments='invalid model text', call_id=limit)
+        result = dict(type='function_call_output', output=[dict(type='input_image', file_id='f')])
+        search = dict(type='tool_search_call', execution='server', arguments={'call_id': ''}, call_id=None)
+        found = dict(type='tool_search_output', execution='client', tools=[], call_id=limit)
+        screen = dict(type='computer_call_output', call_id='x'*128, output=dict(type='computer_screenshot'))
+        child = dict(result, call_id='child', caller=dict(type='program', caller_id=limit))
+        valid = [fn, result, dict(result, call_id=limit), search, found, screen, child]
+        invalid = [dict(fn, call_id=''), dict(result, call_id=limit+'a'),
+                   dict(search, call_id='unexpected'), dict(found, call_id=None),
+                   dict(screen, call_id='a/b'), dict(screen, call_id='x'*129),
+                   dict(child, caller=dict(type='program', caller_id=limit+'a'))]
+        get = AsyncMock()
+        base = client(get=get)[0]
+
+        def page(item):
+            last = dict(item, id='two', status='completed')
+            wire = dict(object='list', data=[first, last], first_id='one', last_id='two', has_more=True)
+            get.return_value = response(wire)
+            return wire
+
+        for beta in (False, True):
+            for row in invalid:
+                page(row)
+                with self.subTest(beta=beta, row=row), self.assertRaisesRegex(ValueError, 'history'):
+                    await read_response_input_page_async(base, 'resp_a', beta=beta, processed_ids=prior)
+                self.assertEqual(prior, ['start'])
+            for row in valid:
+                wire = page(row)
+                self.assertEqual(await read_response_input_page_async(
+                    base, 'resp_a', beta=beta, processed_ids=prior), wire)
+        # Stored fragments have no execution size limit.
+        wire = page(dict(fn, call_id=limit+'a'))
+        self.assertEqual(await read_conversation_item_page_async(base, 'conv_a'), wire)
+        self.assertEqual(get.await_count, 2*(len(invalid)+len(valid))+1)
+
     async def test_invalid_second_row_never_advances(self):
         prior = ['start']
         first = dict(id='one', type='compaction', encrypted_content='stored')

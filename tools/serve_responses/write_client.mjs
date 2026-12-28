@@ -2018,6 +2018,24 @@ function checkAgentArguments(source) {
   visit(value, 0);
 }
 
+function checkInputCallIds(row) {
+  // Conversation archives may exceed execution limits. Input pages can
+  // split a pair or omit a function result selector, so check visible IDs only.
+  const bounded = value => !!value && text(value, 256) && Buffer.byteLength(value) <= 256;
+  if (row.caller?.type === 'program' && !bounded(row.caller.caller_id))
+    throw new TypeError('Invalid history program caller ID');
+  if (!Object.hasOwn(row, 'call_id')) return;
+  const {type, call_id: value} = row;
+  let valid;
+  if ((type === 'tool_search_call' || type === 'tool_search_output') && row.execution === 'server')
+    valid = value === null;
+  else if (type === 'computer_call' || type === 'computer_call_output')
+    valid = inputId(value);
+  else
+    valid = bounded(value);
+  if (!valid) throw new TypeError('Invalid history call ID');
+}
+
 function checkHistoryItem(row, selected, profiles, rounded) {
   const matches = shape => shape.required.every(k => Object.hasOwn(row, k)) &&
     Object.entries(row).every(([k,v]) => k === 'id' || k === 'type' ||
@@ -2027,12 +2045,8 @@ function checkHistoryItem(row, selected, profiles, rounded) {
   if (!profiles.get(row.type)?.some(matches) ||
       (row.type === 'mcp_approval_response' && row.request_id !== row.approval_request_id))
     throw new TypeError('Unexpected history item');
-  if (row.type === 'multi_agent_call' || row.type === 'multi_agent_call_output') {
-    if (!row.call_id || !text(row.call_id, 256) || Buffer.byteLength(row.call_id) > 256) {
-      throw new TypeError('Invalid agent history call ID');
-    }
-    if (row.type === 'multi_agent_call') checkAgentArguments(row.arguments);
-  }
+  if (profiles !== itemFields) checkInputCallIds(row);
+  if (row.type === 'multi_agent_call') checkAgentArguments(row.arguments);
   checkHistoryProjection(row, selected, profiles === itemFields, rounded);
 }
 
