@@ -131,15 +131,51 @@ except ResponseStreamProtocolError as error:
     assert 'cache key' in str(error)
 else:
     raise AssertionError('Released a tool without its requested cache key')
+from unittest.mock import Mock
+from tools.serve_responses.stream_client import resume_stored_response, ResponseStreamCursor
+old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f')])
+body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
+answer = dict(reply, previous_response_id='prev')
+assert response_client_calls(answer, request=body) == [call]
+old['output'][0]['image_url'] = 'AQ=='
+try:
+    response_client_calls(answer, request=body)
+except ResponseStreamProtocolError:
+    pass
+else:
+    raise AssertionError('Released a tool with two conflicting input sources')
+for beta in (False, True):
+    cursor = ResponseStreamCursor('resp_a', 2)
+    sdk = Mock()
+    try:
+        resume_stored_response(sdk, dict(body, stream=True), cursor=cursor, beta=beta)
+    except ResponseStreamProtocolError as error:
+        assert 'Invalid tool result content' in str(error), str(error)
+        assert not sdk.mock_calls and cursor.sequence_number == 2 and not cursor.terminal
+    else:
+        raise AssertionError('Resumed with invalid media')
 """
 
 NODE_READER = """
 import assert from 'node:assert/strict';
-import {responseClientCalls} from './tools/serve_responses/stream_client.mjs';
+import {responseClientCalls, ResponseStreamProtocolError, ResponseStreamCursor, resumeStoredResponse} from './tools/serve_responses/stream_client.mjs';
 for (const path of process.argv.slice(1)) await import('./' + path);
 const call = {type:'function_call', id:'fc_a', call_id:'call_a', name:'lookup', arguments:'{}', status:'completed'};
 const reply = {object:'response', id:'resp_a', status:'completed', output:[call]};
 const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};
 assert.deepEqual(responseClientCalls({...reply,prompt_cache_key:'project'}, {request}), [call]);
 assert.throws(() => responseClientCalls(reply, {request}), /cache key/);
+const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f'}]};
+const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
+const answer = {...reply,previous_response_id:'prev'};
+assert.deepEqual(responseClientCalls(answer,{request:body}),[call]);
+old.output[0].image_url = 'AQ==';
+assert.throws(() => responseClientCalls(answer,{request:body}),ResponseStreamProtocolError);
+for (const beta of [false,true]) {
+  const cursor = new ResponseStreamCursor('resp_a',2);
+  const sdk = new Proxy({}, {get(){throw Error('unexpected SDK access');}});
+  await assert.rejects(resumeStoredResponse(sdk,{...body, stream:true},{cursor,beta}),
+    error => error instanceof ResponseStreamProtocolError && /Invalid tool result content/.test(error.message));
+  assert.deepEqual([cursor.sequence_number,cursor.terminal],[2,false]);
+}
 """
