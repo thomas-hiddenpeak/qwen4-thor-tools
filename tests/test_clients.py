@@ -172,6 +172,63 @@ for extra in (dict(seed=False), dict(request_timeout_ms=0), dict(request_id='mis
         pass
     else:
         raise AssertionError('Released a tool for invalid create controls')
+from tools.serve_responses.stream_client import read_response_terminal
+speech = dict(controls, tools=request['tools'], q4t_audio=dict(format='pcm16', voice=dict(id='test')))
+assert response_client_calls(reply, request=speech) == [call]
+for option in (None, dict(format='pcm16', voice=''), dict(format='pcm', voice='test')):
+    try:
+        response_client_calls(reply, request=dict(speech, q4t_audio=option))
+    except ResponseStreamProtocolError as error:
+        assert 'speech' in str(error)
+    else:
+        raise AssertionError('Released a tool for invalid speech settings')
+prefix = [dict(type='response.created', response=dict(id='resp_a'), sequence_number=0),
+          dict(type='response.audio.delta', delta='AQI=', sequence_number=1)]
+for events in ([prefix[0], dict(prefix[1], item_id='foreign')],
+               prefix + [dict(type='response.audio.done', delta=None, sequence_number=2)]):
+    position, stored = ResponseStreamCursor(), Mock()
+    try:
+        read_response_terminal(events, request=dict(q4t_audio=speech['q4t_audio']),
+                               cursor=position, retrieve_stored=stored)
+    except ResponseStreamProtocolError as error:
+        assert ('owner' if len(events) == 2 else 'payload on done') in str(error)
+        assert not stored.mock_calls and position.sequence_number == 0 and not position.terminal
+    else:
+        raise AssertionError('Accepted an invalid speech frame')
+import hashlib
+from base64 import b64decode
+answer = dict(type='message', role='assistant', content=[dict(type='output_text', text='ok')])
+for data, valid in [('AAQIDAAA', False), ('AAQIDAAAAQIDAAAA', True)]:
+    receipt = dict(format='pcm16', sample_rate_hz=24000, channels=1, transcript='ok',
+                   data=data, sha256=hashlib.sha256(b64decode(data)).hexdigest())
+    result = dict(reply, output=[answer], q4t_audio=receipt)
+    frame = dict(type='response.audio.delta', sequence_number=5, delta='AQID')
+    position = ResponseStreamCursor(reply['id'], 4)
+    try:
+        read = read_response_terminal([frame], cursor=position, request=dict(q4t_audio=speech['q4t_audio']),
+                                      retrieve_stored=lambda rid: result)
+    except ResponseStreamProtocolError:
+        assert not valid
+    else:
+        assert valid and read == result
+    assert position.sequence_number == 4 and not position.terminal
+from types import SimpleNamespace
+tool_only = SimpleNamespace(**reply, model_fields_set=set(reply), model_extra={})
+assert response_client_calls(tool_only, request=speech) == [call]
+tool_only.model_extra['q4t_audio'] = None
+try:
+    response_client_calls(tool_only, request=speech)
+except ResponseStreamProtocolError as error:
+    assert 'speech' in str(error)
+else:
+    raise AssertionError('Accepted a null receipt in SDK extras')
+stored = Mock()
+try:
+    read_response_terminal(prefix, request=speech, retrieve_stored=stored)
+except ResponseStreamProtocolError as error:
+    assert 'open answer' in str(error) and not stored.mock_calls
+else:
+    raise AssertionError('Got speech before the first text delta')
 old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f', detail='auto')])
 body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
 answer = dict(reply, previous_response_id='prev')
@@ -254,6 +311,39 @@ for (const extra of [{seed:false},{request_timeout_ms:0},{request_id:'missing'},
   assert.throws(() => responseClientCalls(reply,{request:{...controls,tools:request.tools,...extra}}),
     ResponseStreamProtocolError);
 }
+const speech = {...controls,tools:request.tools,q4t_audio:{format:'pcm16',voice:{id:'test'}}};
+assert.deepEqual(responseClientCalls(reply,{request:speech}),[call]);
+for (const q4t_audio of [null,{format:'pcm16',voice:''},{format:'pcm',voice:'test'}]) {
+  assert.throws(() => responseClientCalls(reply,{request:{...speech,q4t_audio}}),/speech/);
+}
+const prefix = [{type:'response.created',response:{id:'resp_a'},sequence_number:0},
+  {type:'response.audio.delta',delta:'AQI=',sequence_number:1}];
+for (const frames of [[prefix[0],{...prefix[1],item_id:'foreign'}],
+  [...prefix,{type:'response.audio.done',delta:null,sequence_number:2}]]) {
+  const position = new ResponseStreamCursor();
+  let called = false;
+  await assert.rejects(readResponseTerminal(frames,{cursor:position,request:{q4t_audio:speech.q4t_audio},
+    retrieveStored:() => { called = true; }}),frames.length === 2 ? /owner/ : /payload on done/);
+  assert.deepEqual([position.sequence_number,position.terminal,called],[0,false,false]);
+}
+const {createHash} = await import('node:crypto');
+for (const [data,valid] of [['AAQIDAAA',false],['AAQIDAAAAQIDAAAA',true]]) {
+  const answer = {type:'message',role:'assistant',content:[{type:'output_text',text:'ok'}]};
+  const receipt = {format:'pcm16',sample_rate_hz:24000,channels:1,transcript:'ok',data,
+    sha256:createHash('sha256').update(Buffer.from(data,'base64')).digest('hex')};
+  const result = {...reply,output:[answer],q4t_audio:receipt};
+  const frame = {type:'response.audio.delta',sequence_number:5,delta:'AQID'};
+  const position = new ResponseStreamCursor(reply.id,4);
+  const read = readResponseTerminal([frame],{cursor:position,request:{q4t_audio:speech.q4t_audio},
+    retrieveStored:()=>result});
+  if (valid) assert.equal(await read,result);
+  else await assert.rejects(read,ResponseStreamProtocolError);
+  assert.deepEqual([position.sequence_number,position.terminal],[4,false]);
+}
+let earlyRead = false;
+await assert.rejects(readResponseTerminal(prefix,{request:speech,
+  retrieveStored:()=>{earlyRead=true;}}),/open answer/);
+assert.equal(earlyRead,false);
 const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f',detail:'auto'}]};
 const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
 const answer = {...reply,previous_response_id:'prev'};
