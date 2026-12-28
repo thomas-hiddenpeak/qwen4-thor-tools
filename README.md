@@ -10,7 +10,7 @@ stops, installs or upgrades a model or a service.
 
 Use this repository alone to build a release lookup client or reproduce the
 three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/de3c569c8a971716a4c9fa37bcd4aead17d27427/docs/evidence/serve-history-contract-20261228/README.md).
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/c5a8a03c0a0619c9600d7c341097b0717a59e265/docs/evidence/serve-history-contract-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -18,16 +18,16 @@ running service or installed OpenAI SDK.
 
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
-| Single-turn Chat and Responses readers | Default | 8 | `56adeb730d04` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `390048b17087` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `edfcc1eae775` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `07d3cfa60ee5` |
+| Single-turn Chat and Responses readers | Default | 8 | `6cf2ee93ce32` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `d03d28a299b7` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `df148b1f3414` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `272d12ff69a3` |
 
 The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/de3c569c8a971716a4c9fa37bcd4aead17d27427/docs/evidence/serve-history-contract-20261228/README.md#恢复前检查)
+[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/c5a8a03c0a0619c9600d7c341097b0717a59e265/docs/evidence/serve-history-contract-20261228/README.md#恢复前检查)
 when supplying a live SDK client.
 
 ```sh
@@ -51,9 +51,9 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/d24599232a08d1813b54dc624612ac1f00ddedb1/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/fbc98effec45d87c39f889cc855d79314f7206df/tools)
 byte for byte. The verifier adapts the
-[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/de3c569c8a971716a4c9fa37bcd4aead17d27427/tools/ci/client_handoff.py).
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/c5a8a03c0a0619c9600d7c341097b0717a59e265/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
@@ -85,7 +85,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/d24599232a08d1813b54dc624612ac1f00ddedb1/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/fbc98effec45d87c39f889cc855d79314f7206df/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
@@ -109,8 +109,9 @@ invalid results before dispatch, lookup, cancellation or resume. Raw tool
 text stays opaque. The same checks apply to references, prior responses,
 conversation snapshots, sealed history and returned results. A posted
 screenshot needs a source. A retained screenshot may already have its URL
-hidden. If a stream contains a conflicting result, preserve the last
-confirmed cursor. The client stops without a fallback request.
+hidden. If a stream contains conflicting sources or a finished tool
+result omits `output`, the client keeps the last confirmed cursor and
+stops without a fallback request. An unfinished notice can still be recovered.
 
 With the [previous packages](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/7b1ddedee2992af6b7d4cc32b6d9808d4c1cc2cb/clients.json),
 verify these inputs in the application before acting. Keep unresolved

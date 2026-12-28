@@ -176,6 +176,14 @@ else:
     raise AssertionError('Read through an invalid tool event')
 prior['output'][0].pop('image_url')
 assert response_client_calls(answer, request=lookup, tool_history=history) == [call]
+prior.pop('output')
+try:
+    read_response_terminal([event], cursor=cursor, request=lookup, retrieve_stored=fallback)
+except ResponseStreamProtocolError as error:
+    assert 'Missing tool result output' in str(error)
+    assert not fallback.mock_calls and cursor.sequence_number == 2 and not cursor.terminal
+else:
+    raise AssertionError('Read through a completed result without output')
 """
 
 NODE_READER = """
@@ -212,4 +220,8 @@ await assert.rejects(readResponseTerminal([event],{cursor,request:lookup,retriev
 assert.deepEqual([cursor.sequence_number,cursor.terminal,reads],[2,false,0]);
 delete prior.output[0].image_url;
 assert.deepEqual(responseClientCalls(answer,{request:lookup,toolHistory}),[call]);
+delete prior.output;
+await assert.rejects(readResponseTerminal([event],{cursor,request:lookup,retrieveStored:() => { reads++; }}),
+  error => error instanceof ResponseStreamProtocolError && /Missing tool result output/.test(error.message));
+assert.deepEqual([cursor.sequence_number,cursor.terminal,reads],[2,false,0]);
 """
