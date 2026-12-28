@@ -2,9 +2,65 @@
 
 [简体中文](README.zh-CN.md) · [Engine](https://github.com/thomas-hiddenpeak/qwen4-thor) · [Contributing](CONTRIBUTING.md)
 
-Build application clients, run numerical references, explore prefill costs or send a small local Chat
-workload independently of the Qwen4-Thor server installation. No tool starts,
-stops, installs or upgrades a model or a service.
+Use standalone clients, numerical references and load tools without an engine checkout.
+The separate qualification sources support engine developers. Some historical
+procedures can launch models, stop services or change device state. Read the
+[workspace instructions](#engine-development-and-qualification) first.
+
+## Engine development and qualification
+
+Use the standalone clients below directly. Only engine development, archived
+experiments, optional pre-v29 compatibility and release qualification need
+the [engine sources](https://github.com/thomas-hiddenpeak/qwen4-thor).
+The original [public tree](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/020d6b9b64521c2de5171b73578774c6e4e2c06f)
+supplied [7,271 paths](engine/sources.tsv). The manifest records the Git mode,
+blob ID, SHA-256, original path and location here, separated by tabs. It reuses
+45 identical files from the standalone tools and isolates ten same-name
+variants under `engine/`. The MIT license and
+[upstream notices](third_party/engine-notices) accompany the sources.
+
+### Prepare an isolated checkout
+
+Use Linux, Python 3.11 or newer and Git. From the root of a **native engine**
+checkout after the split, choose a fresh output path. Use the exact tools
+revision in the engine workflow. A newer tools checkout may have different
+files. Fetch only during setup. A local copy with the same commits also works.
+
+```sh
+pin=$(awk '/repository: thomas-hiddenpeak\/qwen4-thor-tools$/ {getline; print $2}' .github/workflows/change-checks.yml)
+test "${#pin}" = 40 &&
+  git clone --no-checkout https://github.com/thomas-hiddenpeak/qwen4-thor-tools.git .q4t-work/pinned-tools &&
+  git -C .q4t-work/pinned-tools switch --detach "$pin" &&
+  python3 -IB .q4t-work/pinned-tools/tools/engine_workspace.py --engine . --output .q4t-work/qa
+```
+
+The last command runs offline. It verifies both workflow pins, source bytes
+and modes, and adds only missing files to a local Git tree. Conflicts stop
+preparation. The new linked worktree shares the original Git directory and
+GPU lock. It has a detached local commit to support tools reading Git
+objects. Its parent is the actual engine revision. Do not publish the local
+commit, use it as a deployment identity, or develop on it. Edit the owning
+repository instead. The builder does not install, run or replace any service.
+
+```sh
+git -C .q4t-work/qa rev-parse HEAD HEAD^
+(cd .q4t-work/qa && python3 -IB tools/ci/serve_handoff.py --check)
+```
+
+Keep the working directory for active jobs and version-bound evidence.
+Remove a disposable clean worktree with `git worktree remove .q4t-work/qa`
+only after checking untracked and ignored outputs. Original evidence, installed
+packages, user data and long-run plans stay in their original locations.
+Do not copy them into this repository. Historical scripts may reference
+old paths, modify service state, require administrator rights or access a GPU.
+Inspect each procedure and follow its original prerequisites and lease rules.
+Never bulk-run imported scripts. To reproduce an older environment, use
+the exact engine and tools revisions that issued it.
+
+To audit this checkout alone, run `python3 -IB tools/engine_workspace.py --check`
+here. At the migration revision, add `--check-origin --engine /path/to/engine`
+**in place of** `--check` to compare every path with the original public Git
+objects. This needs that engine commit locally. Running the clients does not.
 
 ## Check a lost write before doing anything else
 
