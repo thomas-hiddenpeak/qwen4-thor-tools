@@ -10,7 +10,7 @@
 下文独立客户端可直接使用。只有引擎研发、历史实验、v29 之前的可选兼容构建及发行验收
 需要[引擎源码](https://github.com/thomas-hiddenpeak/qwen4-thor)。
 [原公开版本](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/020d6b9b64521c2de5171b73578774c6e4e2c06f)
-提供 [7,271 个路径](engine/sources.tsv)。清单用制表符分隔 Git 模式、对象 ID、
+提供 [7,272 个路径](engine/sources.tsv)。清单用制表符分隔 Git 模式、对象 ID、
 SHA-256、原路径、此仓路径。45 个完全相同的文件直接复用独立工具版本，10 个同名异版
 文件在 `engine/` 分开保留。保留 MIT 许可及[上游声明](third_party/engine-notices)。
 

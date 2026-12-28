@@ -21,7 +21,7 @@ WORKFLOWS = ('.github/workflows/change-checks.yml', '.github/workflows/host-chec
 PIN = re.compile(rb'(?m)^ +repository: thomas-hiddenpeak/qwen4-thor-tools\n +ref: ([0-9a-f]{40})$')
 LANGUAGE = re.compile(
     r'\.(?:py|js|mjs|cjs|mts|ts|tsx|jsx|sh|bash|pyi|pl|ps1|rb|lua|go|rs|java|php|swift|R|ipynb)'
-    r'(?:\.(?:txt|in|gz))?$')
+    r'(?:\.(?:txt|in))?(?:\.gz)?$')
 SUPPORT = frozenset((
     'tools/serve_protocol/package.json', 'tools/serve_protocol/package-lock.json',
     'tools/serve_protocol/requirements-schema.txt', 'tools/application_service/requirements-sdk.txt',

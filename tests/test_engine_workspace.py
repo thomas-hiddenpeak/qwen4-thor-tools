@@ -48,7 +48,8 @@ class Workspace(unittest.TestCase):
             return workspace.compose(self.engine, head, ROOT, self.ref, self.members)
 
     def test_qualification_preserves_original_and_comparison(self):
-        self.assertGreater(len(self.members), 7000)
+        self.assertEqual(len(self.members), 7272)
+        self.assertIn('docs/evidence/serve-paired-stores-20261223/run_reopens_v2.py.txt.gz', self.members)
         base = self.compose(self.base)
         self.assertEqual(self.git('rev-parse', base + '^').decode().strip(), self.base)
         self.assertEqual(self.git('status', '--porcelain'), b'')
@@ -72,7 +73,8 @@ class Workspace(unittest.TestCase):
 
     def test_reintroduced_source_or_legacy_bootstrap_cannot_be_shadowed(self):
         paths = ('tools/ci/serve_handoff.py', 'src/service/service_cli.cpp',
-                 'src/server/workspace_shell.js', 'docs/example.sh', 'tools/extra.py.in')
+                 'src/server/workspace_shell.js', 'docs/example.sh', 'tools/extra.py.in',
+                 'docs/evidence/example/reopen.py.txt.gz')
         for name in paths:
             with self.subTest(name=name):
                 path = self.engine / name

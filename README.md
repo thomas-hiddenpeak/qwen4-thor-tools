@@ -13,7 +13,7 @@ Use the standalone clients below directly. Only engine development, archived
 experiments, optional pre-v29 compatibility and release qualification need
 the [engine sources](https://github.com/thomas-hiddenpeak/qwen4-thor).
 The original [public tree](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/020d6b9b64521c2de5171b73578774c6e4e2c06f)
-supplied [7,271 paths](engine/sources.tsv). The manifest records the Git mode,
+supplied [7,272 paths](engine/sources.tsv). The manifest records the Git mode,
 blob ID, SHA-256, original path and location here, separated by tabs. It reuses
 45 identical files from the standalone tools and isolates ten same-name
 variants under `engine/`. The MIT license and
