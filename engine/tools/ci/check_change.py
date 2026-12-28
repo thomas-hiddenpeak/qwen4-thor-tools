@@ -259,6 +259,8 @@ def handoff_affected(paths, root):
 
 def select(paths, root=ROOT):
     jobs, receipts, needs = set(), set(), {}
+    if 'cmake/ChatProtocolIdentity.cmake' in paths:
+        jobs.add(unit_for('tools/serve_protocol/test_build_probe.py'))
     if MATRIX_COUNT_INPUTS.intersection(paths):
         jobs.add(MATRIX_COUNT_CHECK)
     if (DOC_EXAMPLES | CACHE_DEMO_GUIDES).intersection(paths):

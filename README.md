@@ -63,6 +63,17 @@ Use `--check-origin --engine /path/to/engine` in place of `--check` to also
 compare the first transfer at `28d4da614` with the original engine objects.
 Keep both original commits locally. Client-only operations need no engine.
 
+### Check the CPU contract build
+
+In the paired workspace, run
+`python3 -B -m unittest tools.serve_protocol.test_build_probe` with CMake 3.25
+or later. This checks script and project generation, the METEOR compile
+option and rejection of an altered test corpus. The engine's change selector
+runs it for edits to `cmake/ChatProtocolIdentity.cmake`.
+For [engine #1710](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1710),
+use `python3 -IB docs/evidence/serve-cpu-contract-20261228/verify.py` to
+check the saved CPU results. Neither command loads a model.
+
 ### Compare release inputs across repositories
 
 Use a clean, trusted tools checkout with the pinned history and a full engine

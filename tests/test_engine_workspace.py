@@ -48,7 +48,8 @@ class Workspace(unittest.TestCase):
             return workspace.compose(self.engine, head, ROOT, self.ref, self.members)
 
     def test_qualification_preserves_original_and_comparison(self):
-        self.assertEqual(len(self.members), 7272)
+        self.assertEqual(len(self.members), 7273)
+        self.assertIn('docs/evidence/serve-cpu-contract-20261228/verify.py', self.members)
         self.assertIn('docs/evidence/serve-paired-stores-20261223/run_reopens_v2.py.txt.gz', self.members)
         base = self.compose(self.base)
         self.assertEqual(self.git('rev-parse', base + '^').decode().strip(), self.base)
