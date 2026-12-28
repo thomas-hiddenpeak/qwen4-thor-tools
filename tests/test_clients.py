@@ -21,6 +21,20 @@ class ClientDeliveryTests(unittest.TestCase):
         cls.commit = clients.git(ROOT, 'rev-parse', '--verify', 'HEAD').decode().strip()
         cls.record = json.loads(clients.git(ROOT, 'show', cls.commit + ':clients.json'))
 
+    def test_documented_client_versions(self):
+        upstream = 'https://github.com/thomas-hiddenpeak/qwen4-thor'
+        source = self.record['engine_source']
+        delivery = self.record['engine_delivery']
+        receipt = self.record['archives']['reader']['receipt']
+        for name in ('README.md', 'README.zh-CN.md'):
+            with self.subTest(guide=name):
+                guide = (ROOT / name).read_text(encoding='utf-8')
+                section = guide.split('\n## Chat ', 1)[1].split('\n## ', 1)[0]
+                self.assertIn(f'{upstream}/tree/{source}/tools)', section)
+                self.assertIn(f'{upstream}/blob/{delivery}/{Path(receipt).parent}/README.md)', section)
+                for archive in self.record['archives'].values():
+                    self.assertIn('`' + archive['sha256'][:12] + '`', section)
+
     def test_exact_archives_and_offline_dispatch(self):
         for profile, count in [('reader', 8), ('followup', 10), ('title', 16), ('lookup', 14)]:
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as tmp:
