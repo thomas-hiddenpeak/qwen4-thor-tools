@@ -172,6 +172,27 @@ for extra in (dict(seed=False), dict(request_timeout_ms=0), dict(request_id='mis
         pass
     else:
         raise AssertionError('Released a tool for invalid create controls')
+from tools.serve_responses.stream_client import read_response_terminal
+speech = dict(controls, tools=request['tools'], q4t_audio=dict(format='pcm16', voice=dict(id='test')))
+assert response_client_calls(reply, request=speech) == [call]
+for option in (None, dict(format='pcm16', voice=''), dict(format='pcm', voice='test')):
+    try:
+        response_client_calls(reply, request=dict(speech, q4t_audio=option))
+    except ResponseStreamProtocolError as error:
+        assert 'speech' in str(error)
+    else:
+        raise AssertionError('Released a tool for invalid speech settings')
+prefix = [dict(type='response.created', response=dict(id='resp_a'), sequence_number=0),
+          dict(type='response.audio.delta', delta='AQI=', sequence_number=1)]
+for events in ([prefix[0], dict(prefix[1], item_id='foreign')],
+               prefix + [dict(type='response.audio.done', delta=None, sequence_number=2)]):
+    position, stored = ResponseStreamCursor(), Mock()
+    try:
+        read_response_terminal(events, request=speech, cursor=position, retrieve_stored=stored)
+    except ResponseStreamProtocolError:
+        assert not stored.mock_calls and position.sequence_number == 0 and not position.terminal
+    else:
+        raise AssertionError('Accepted an invalid speech frame')
 old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f', detail='auto')])
 body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
 answer = dict(reply, previous_response_id='prev')
@@ -253,6 +274,21 @@ assert.deepEqual([mark.sequence_number,mark.terminal],[1,false]);
 for (const extra of [{seed:false},{request_timeout_ms:0},{request_id:'missing'},{stream_options:{include_usage:true}}]) {
   assert.throws(() => responseClientCalls(reply,{request:{...controls,tools:request.tools,...extra}}),
     ResponseStreamProtocolError);
+}
+const speech = {...controls,tools:request.tools,q4t_audio:{format:'pcm16',voice:{id:'test'}}};
+assert.deepEqual(responseClientCalls(reply,{request:speech}),[call]);
+for (const q4t_audio of [null,{format:'pcm16',voice:''},{format:'pcm',voice:'test'}]) {
+  assert.throws(() => responseClientCalls(reply,{request:{...speech,q4t_audio}}),/speech/);
+}
+const prefix = [{type:'response.created',response:{id:'resp_a'},sequence_number:0},
+  {type:'response.audio.delta',delta:'AQI=',sequence_number:1}];
+for (const frames of [[prefix[0],{...prefix[1],item_id:'foreign'}],
+  [...prefix,{type:'response.audio.done',delta:null,sequence_number:2}]]) {
+  const position = new ResponseStreamCursor();
+  let called = false;
+  await assert.rejects(readResponseTerminal(frames,{cursor:position,request:speech,
+    retrieveStored:() => { called = true; }}),ResponseStreamProtocolError);
+  assert.deepEqual([position.sequence_number,position.terminal,called],[0,false,false]);
 }
 const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f',detail:'auto'}]};
 const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
