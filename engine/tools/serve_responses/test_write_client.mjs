@@ -420,6 +420,46 @@ test('one malformed item rejects the page before committing progress', async () 
   assert.equal(calls,17);
 });
 
+test('check input call IDs before accepting page progress', async () => {
+  const limit = '🌱'.repeat(64), prior = ['start'];
+  const first = {id:'one',type:'compaction',encrypted_content:'stored'};
+  const fn = {type:'function_call',name:'read',arguments:'invalid model text',call_id:limit};
+  const result = {type:'function_call_output',output:[{type:'input_image',file_id:'f'}]};
+  const search = {type:'tool_search_call',execution:'server',arguments:{call_id:''},call_id:null};
+  const found = {type:'tool_search_output',execution:'client',tools:[],call_id:limit};
+  const screen = {type:'computer_call_output',call_id:'x'.repeat(128),output:{type:'computer_screenshot'}};
+  const child = {...result,call_id:'child',caller:{type:'program',caller_id:limit}};
+  const valid = [fn,result,{...result,call_id:limit},search,found,screen,child];
+  const invalid = [{...fn,call_id:''},{...result,call_id:limit+'a'},
+    {...search,call_id:'unexpected'},{...found,call_id:null},
+    {...screen,call_id:'a/b'},{...screen,call_id:'x'.repeat(129)},
+    {...child,caller:{type:'program',caller_id:limit+'a'}}];
+  let wire, attempts = 0;
+  const {client} = fixture({get() {
+    attempts++;
+    return {asResponse:async () => Response.json(wire)};
+  }});
+  function page(item) {
+    const last = {...item,id:'two',status:'completed'};
+    wire = {object:'list',data:[first,last],first_id:'one',last_id:'two',has_more:true};
+  }
+  for (const beta of [false,true]) {
+    const read = () => readResponseInputPage(client, 'resp_a', {beta,processedIds:prior});
+    for (const row of invalid) {
+      page(row);
+      await assert.rejects(read(), /history/);
+      assert.deepEqual(prior,['start']);
+    }
+    for (const row of valid) {
+      page(row);
+      assert.deepEqual(await read(),wire);
+    }
+  }
+  page({...fn,call_id:limit+'a'});
+  assert.deepEqual(await readConversationItemPage(client, 'conv_a'),wire);
+  assert.equal(attempts,2*(invalid.length+valid.length)+1);
+});
+
 test('check agent arguments before accepting page progress', async () => {
   const prior = ['start'];
   const prefix = {id:'one',type:'compaction',encrypted_content:'stored'};

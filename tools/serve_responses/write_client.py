@@ -2594,6 +2594,28 @@ def _check_agent_arguments(source):
     visit(obj, 0)
 
 
+def _check_input_call_ids(row):
+    # Conversation archives may exceed execution limits. Input pages can
+    # split a pair or omit a function result selector, so check visible IDs only.
+    def bounded(value):
+        return bool(value) and _batch_text(value, 256) and len(value.encode()) <= 256
+
+    caller = row.get('caller')
+    if caller and caller['type'] == 'program' and not bounded(caller['caller_id']):
+        raise ValueError('Invalid history program caller ID')
+    if 'call_id' not in row:
+        return
+    value, kind = row['call_id'], row['type']
+    if kind in ('tool_search_call', 'tool_search_output') and row['execution'] == 'server':
+        valid = value is None
+    elif kind in ('computer_call', 'computer_call_output'):
+        valid = _ITEM_ID.fullmatch(value)
+    else:
+        valid = bounded(value)
+    if not valid:
+        raise ValueError('Invalid history call ID')
+
+
 def _check_history_item(row, selected, profiles):
     def matches(shape):
         return (all(k in row for k in shape['required'])
@@ -2606,11 +2628,10 @@ def _check_history_item(row, selected, profiles):
     if (not isinstance(kind, str) or not any(map(matches, profiles.get(kind, ())))
             or kind == 'mcp_approval_response' and row.get('request_id') != row.get('approval_request_id')):
         raise ValueError('Unexpected history item')
-    if kind in ('multi_agent_call', 'multi_agent_call_output'):
-        if not 1 <= len(row['call_id'].encode()) <= 256:
-            raise ValueError('Invalid agent history call ID')
-        if kind == 'multi_agent_call':
-            _check_agent_arguments(row['arguments'])
+    if profiles is not _ITEM_FIELDS:
+        _check_input_call_ids(row)
+    if kind == 'multi_agent_call':
+        _check_agent_arguments(row['arguments'])
     _check_history_projection(row, selected, profiles is _ITEM_FIELDS)
 
 

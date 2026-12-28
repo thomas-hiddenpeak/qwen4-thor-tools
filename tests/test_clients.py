@@ -134,6 +134,25 @@ for name in sys.argv[1:]:
     path = Path(name)
     module = importlib.import_module('.'.join(path.with_suffix('').parts))
     assert Path(module.__file__).resolve() == path.resolve()
+if 'tools/serve_responses/write_client.py' in sys.argv:
+    import json
+    from types import SimpleNamespace
+    from tools.serve_responses.write_client import read_response_input_page
+    row = dict(id='s', type='tool_search_output', execution='server',
+               call_id=None, status='completed', tools=[])
+    page = dict(object='list', data=[row], first_id='s', last_id='s', has_more=False)
+    def get(*args, **kwargs):
+        return SimpleNamespace(http_response=SimpleNamespace(status_code=200,
+            headers={'content-type':'application/json'}, content=json.dumps(page).encode()))
+    client = SimpleNamespace(with_options=lambda **opts: SimpleNamespace(request=lambda: None, get=get))
+    assert read_response_input_page(client, 'resp_x', beta=True) == page
+    row['execution'] = 'client'
+    try:
+        read_response_input_page(client, 'resp_x', beta=True)
+    except ValueError as exc:
+        assert 'history call ID' in str(exc)
+    else:
+        raise AssertionError('Accepted a client tool search result without an ID')
 from tools.serve_responses.stream_client import response_client_calls, ResponseStreamProtocolError
 call = dict(type='function_call', id='fc_a', call_id='call_a', name='lookup', arguments='{}', status='completed')
 reply = dict(object='response', id='resp_a', status='completed', output=[call])
@@ -418,6 +437,17 @@ NODE_READER = """
 import assert from 'node:assert/strict';
 import {responseClientCalls, ResponseStreamProtocolError, ResponseStreamCursor, resumeStoredResponse, readResponseTerminal} from './tools/serve_responses/stream_client.mjs';
 for (const path of process.argv.slice(1)) await import('./' + path);
+if (process.argv.includes('tools/serve_responses/write_client.mjs')) {
+  const {readResponseInputPage} = await import('./tools/serve_responses/write_client.mjs');
+  const row = {id:'s',type:'tool_search_output',execution:'server',call_id:null,status:'completed',tools:[]};
+  const page = {object:'list',data:[row],first_id:'s',last_id:'s',has_more:false};
+  const baseURL = 'https://q4t.invalid/v1';
+  const client = {withOptions:() => ({baseURL,buildURL:path => baseURL+path,request() {},
+    get:() => ({asResponse:async () => Response.json(page)})})};
+  assert.deepEqual(await readResponseInputPage(client,'resp_x',{beta:true}),page);
+  row.execution = 'client';
+  await assert.rejects(readResponseInputPage(client,'resp_x',{beta:true}),/history call ID/);
+}
 const call = {type:'function_call', id:'fc_a', call_id:'call_a', name:'lookup', arguments:'{}', status:'completed'};
 const reply = {object:'response', id:'resp_a', status:'completed', output:[call]};
 const request = {input:'Q', tools:[{type:'function',name:'lookup'}], prompt_cache_key:'project'};

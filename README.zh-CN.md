@@ -117,7 +117,8 @@ python3 -ISB tools/recovery.py --method POST --path '/v1/evals/{eval_id}/runs/{r
 ## Batch 结果与 Evals
 
 从可信检出的仓库根目录执行 `sha256sum -c batch-evals.sha256`，核对许可和 17 份源码后再导入。
-这些模块独立于四套应用归档。Python 使用 3.11 或更新版本、Pydantic 2 和 OpenAI SDK，
+从源码安装这些模块。共用的 `write_client` 文件也随工具续答和项目标题包分发。
+Python 使用 3.11 或更新版本、Pydantic 2 和 OpenAI SDK，
 Node 使用 22 或更新版本及对应 SDK。参见[已验证版本和检查项](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/445546faedf9783c286b8d0be704cd6955ead91b/docs/evidence/serve-client-dependencies-20261228/clients.json)。
 
 * 在 `tools/serve_responses/batch_results` 中调用 `read_batch_results` 或
@@ -136,17 +137,24 @@ Node 使用 22 或更新版本及对应 SDK。参见[已验证版本和检查项
 
 ## Chat 和 Responses 客户端
 
-仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/docs/evidence/serve-poll-recovery-20261228/README.md)
-相同的三份客户端归档。服务端可脱离这些应用客户端运行。请从可信、干净的 Git 检出开始，浅克隆也可使用。
+本仓可独立构建四种客户端归档。单轮读取包与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/docs/evidence/serve-poll-recovery-20261228/README.md)
+一致。服务端可脱离这些应用客户端运行。请从可信、干净的 Git 检出开始，浅克隆也可使用。
 在 Linux 上打包需要 Python 3.11 或更新版本、支持 `archive --mtime` 的 Git 和 GNU gzip。
 无需引擎仓、模型、运行中的服务或已安装的 OpenAI SDK。
 
 | 包 | 选择方式 | 文件数 | SHA-256 前缀 |
 |---|---|---:|---|
 | 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `1840fc20adff` |
-| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `7ace54658a93` |
-| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `7c57a618775e` |
+| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `b739ae8e07c1` |
+| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `f951bce1f65f` |
 | 可恢复的两轮发行记录查询 | `--release-lookup` | 14 | `2f47a14b398c` |
+
+普通及 beta Responses 输入页须等 `read_response_input_page`、其异步版本或
+`readResponseInputPage` 返回完整页再保存游标。包含 `write_client` 的两包
+核对可见的调用 ID 和程序父 ID，限 1 至 256 个 UTF-8 字节。计算机调用 ID 限
+1 至 128 个英文字母、数字、短横线或下划线。服务端搜索的 ID 必须为 `null`，
+客户端搜索须有非空 ID。保留函数结果省略目标的形式。会话归档沿用自身限制。
+失败时保留原游标，核对原件后再读取。单页不能确认跨页关联。
 
 SDK 的 JSON 查回抛出 `ResponsePending` 时，保存响应 ID。下次读取、显式取消或续流时将已校验的通知传给 `pending`。
 保留原租户、选择器、请求体和工具记录。只保存 ID 无法核对先前看到的模型、创建时间和输出上限。
@@ -203,11 +211,11 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 ```
 
 [clients.json](clients.json) 记录完整摘要、上游源码提交和交付回执。
-前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/7aaa9a1450f8281b60909e5c55ad9f5fecb13fb6/tools)逐字节相同。
+单轮读取包与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/7aaa9a1450f8281b60909e5c55ad9f5fecb13fb6/tools)逐字节相同。
 核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/tools/ci/client_handoff.py)。
 保留 [MIT 许可](LICENSE) 和源码中的 Unicode 声明。后续更新时成组替换匹配的源码和回执。
-已有操作沿用签发包、原请求与断点。前三套包可从该操作最初的引擎交接记录取回相同 SHA-256 的完整归档。
-不能为修复安装而重发写入。
+已有操作沿用签发包、原请求与断点。按需从[此前提交](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/1ab1bbb6b32937f6650bbf9e52857e194510ab84)
+恢复上一版工具续答与项目标题包。对照签发记录核实摘要，旧客户端需要人工核对调用 ID。不能为修复安装而重发写入。
 
 ### 恢复两轮发行记录查询
 

@@ -153,7 +153,8 @@ If you need current state, make one explicit read with the original client.
 
 Use a trusted checkout of this repository. Run `sha256sum -c batch-evals.sha256`
 from the root to check the license and 17 source files before importing
-anything. These modules are separate from the four application archives.
+anything. Install these modules from source. Their shared `write_client`
+files also ship in the tool continuation and project title packages.
 Use Python 3.11+ with Pydantic 2 and the OpenAI SDK or Node 22+ with the
 corresponding SDK. See [tested versions and checks](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/445546faedf9783c286b8d0be704cd6955ead91b/docs/evidence/serve-client-dependencies-20261228/clients.json).
 
@@ -178,9 +179,8 @@ when issued from that revision. Keep shared headers unchanged.
 
 ## Chat and Responses clients
 
-Use this repository alone to build a release lookup client or reproduce the
-three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/docs/evidence/serve-poll-recovery-20261228/README.md).
+Build all four client archives from this repository. The single-turn reader
+still matches the [engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/docs/evidence/serve-poll-recovery-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -189,9 +189,19 @@ running service or installed OpenAI SDK.
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
 | Single-turn Chat and Responses readers | Default | 8 | `1840fc20adff` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `7ace54658a93` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `7c57a618775e` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `b739ae8e07c1` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `f951bce1f65f` |
 | Recoverable two-turn release lookup | `--release-lookup` | 14 | `2f47a14b398c` |
+
+For ordinary and beta Responses input pages, save the cursor only after
+`read_response_input_page`, its async variant or `readResponseInputPage`
+returns the complete page. The two packages containing `write_client` check
+visible call IDs and program parent IDs up to 256 UTF-8 bytes. Computer IDs
+use 1–128 ASCII letters, digits, hyphens or underscores. Server tool search
+requires a null ID. Client search requires a nonempty ID. An omitted function
+result selector stays omitted. Conversation archives retain their own limits.
+On failure, keep the previous cursor and inspect the original data before
+reading again. A single page cannot establish a cross-page relationship.
 
 When an SDK JSON lookup raises `ResponsePending`, keep the response ID and
 pass the verified notice as `pending` on the next read, explicit cancellation
@@ -281,16 +291,16 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 ```
 
 [clients.json](clients.json) records the full digests, upstream source commit
-and delivery receipts. The first three packages match the
+and delivery receipts. The single-turn reader matches the
 [original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/7aaa9a1450f8281b60909e5c55ad9f5fecb13fb6/tools)
 byte for byte. The verifier adapts the
 [engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/cee4f73a81785fafe28133eb706360c304293c21/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
-For the first three packages, obtain the complete archive with the same SHA-256 from
-the original engine handoff for that operation. Never replay a write to repair
-an installation.
+Restore the [previous tool continuation and project title packages](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/1ab1bbb6b32937f6650bbf9e52857e194510ab84)
+from that commit when required. Check the digest against the issuing record
+and verify IDs manually on old clients. Never replay a write to repair an installation.
 
 ### Recover a two-turn release lookup
 
