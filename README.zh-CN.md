@@ -141,7 +141,8 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 ### 恢复两轮发行记录查询
 
-新自动任务使用 `responses-release-v7`。完整保留私有目录，包括 `poll-key` 和随进度
+新建的自动 Responses 查询使用 `responses-release-v7`。Chat 查询沿用 `chat-release-v5`。
+Responses 请完整保留私有目录，包括 `poll-key` 和随进度
 生成的 `call-poll-history`、`answer-poll-history`。接续时会在读取项目记录或交付答案前
 核对对应回合已经观察到的信息。检查失败请保留现场，核对最新可信副本，不要重新生成密钥
 或重发请求。离线复核凭据时不会修复中断的写入。本地无法识别整个目录一起回滚。

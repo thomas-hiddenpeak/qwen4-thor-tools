@@ -203,7 +203,8 @@ an installation.
 
 ### Recover a two-turn release lookup
 
-New automatic operations use `responses-release-v7`. Keep the complete private
+New automatic Responses lookups use `responses-release-v7`. Chat lookups
+continue to use `chat-release-v5`. For Responses, keep the complete private
 directory, including `poll-key`, `call-poll-history` and `answer-poll-history`
 as they appear. On resume the client checks the observations from each turn
 before reading the project record or releasing the answer. If a check fails,
