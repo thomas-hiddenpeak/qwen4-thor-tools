@@ -46,3 +46,12 @@ class FlashEvidenceTest(unittest.TestCase):
         output['tool_call_id'] = 'wrong'
         with self.assertRaises(ValueError):
             check(request, reply)
+
+    def test_draft_counts_belong_to_the_two_greedy_requests(self):
+        check = MODULE['draft_counts']
+        log = ('[mtp-accept] request=a draft_counts=0,1,0,0\n'
+               '[mtp-accept] request=b draft_counts=0,1,0,2')
+        self.assertEqual(check(log, ['a', 'b']), [[0, 1, 0, 0], [0, 1, 0, 2]])
+        for ids in [['other', 'b'], ['b', 'a'], ['a', 'a'], []]:
+            with self.assertRaises(ValueError):
+                check(log, ids)

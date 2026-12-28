@@ -50,6 +50,16 @@ def tool_loop(requests, replies):
     answer = ''.join(c['delta'].get('content') or '' for c in choices)
     require([c['finish_reason'] for c in choices if c.get('finish_reason')] == ['stop']
             and answer.strip() == '7319', 'streamed result')
+    return f, answer
+
+
+def draft_counts(log, request_ids):
+    entries = re.findall(r'^\[mtp-accept\] request=(\S+) draft_counts=([0-9,]+)$',
+                         log, re.MULTILINE)
+    require(log.count('[mtp-accept]') == len(entries)
+            and [key for key, _ in entries] == request_ids
+            and len(set(request_ids)) == len(request_ids), 'draft request identity')
+    return [list(map(int, line.split(','))) for _, line in entries]
 
 
 def stage(run, name, row):
@@ -73,12 +83,16 @@ def stage(run, name, row):
         choice, = reply['choices']
         require(reply['model'] == CHAT and reply['usage']['completion_tokens'] > 0
                 and choice['finish_reason'] == 'stop'
-                and choice['message']['content'].strip() == answer, k)
+                and choice['message']['content'] == row[k]
+                and row[k].strip() == answer, k)
     if name == 'standard':
-        tool_loop(requests, replies)
+        tool, answer = tool_loop(requests, replies)
+        require(row['tool'] == tool and row['followup'] == answer
+                and row['finish'] == ['stop'] and row['stream_done'] is True,
+                'tool loop summary')
     log = '\n'.join(row['log'])
-    counts = [list(map(int, line.split(','))) for line in
-              re.findall(r'draft_counts=([0-9,]+)', log)]
+    ids = [json.loads(replies[k])['id'] for k in ('chat', 'repeat')]
+    counts = draft_counts(log, [] if name == 'plain' else ids)
     require(row['draft_counts'] == counts, 'draft counts')
     if name == 'plain':
         require('effective mtp=0' in log and 'MTP loaded' not in log and not counts,
