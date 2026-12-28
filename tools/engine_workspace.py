@@ -212,7 +212,8 @@ def main():
         # A checkout on a scratch volume still needs its own build directory.
         # An outer .q4t-work must not authorize writes into the source tree.
         scope = output.relative_to(engine) if output.is_relative_to(engine) else output
-        require('.q4t-work' in scope.parent.parts and not os.path.lexists(args.output),
+        require('.q4t-work' in scope.parent.parts and not os.path.lexists(args.output)
+                and not os.path.lexists(output),
                 'Use a fresh destination under .q4t-work/')
     ref = revision(engine, args.ref)
     result = [compose(engine, ref, ROOT, tools, current)]

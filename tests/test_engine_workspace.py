@@ -113,10 +113,16 @@ class Workspace(unittest.TestCase):
         self.assertEqual(workspace.git(out, *lock), self.git(*lock))
         self.assertEqual(self.git('status', '--porcelain'), b'?? .q4t-work/\n')
         self.assertFalse((self.engine / 'tools').exists())
-        for target in (out, self.engine / 'wrong'):
+        empty = out.parent / 'empty'
+        empty.mkdir()
+        link = out.parent / 'dangling'
+        link.symlink_to('missing')
+        for target in (out, self.engine / 'wrong', link, out.parent / 'missing/../empty'):
             result = subprocess.run(cmd[:-1] + [str(target)], capture_output=True, text=True)
-            self.assertNotEqual(result.returncode, 0)
+            self.assertNotEqual(result.returncode, 0, target)
             self.assertIn('fresh destination', result.stderr)
+        self.assertEqual(list(empty.iterdir()), [])
+        self.assertTrue(link.is_symlink())
         self.git('worktree', 'remove', str(out))
         external = self.engine.parent / 'separate'
         run = subprocess.run(cmd[:-1] + [str(external)], capture_output=True, text=True)
