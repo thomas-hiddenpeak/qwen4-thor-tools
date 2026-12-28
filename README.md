@@ -110,14 +110,16 @@ Checkpoints issued after observing the limit use `q4t_rc6`. Earlier formats
 and numeric positions alone cannot establish a past limit. The
 [previous version](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/bae8d9e84b71f2eaf7dd7be13a6affd20425c161)
 cannot open this format. Keep the issuing version for existing operations.
+A standalone JSON read without a prior record cannot detect a change in
+the service-selected limit.
 
 Responses readers check usage before returning tools, reporting a pending
 operation or advancing the cursor. Keep `tool_usage` out of the original
 request. When present, the report carries separate search and image counts.
 Full replay must match the observed terminal. An absent report leaves usage
-unknown. Visible search actions cannot establish a bill. Use the
+unknown. Visible search actions cannot establish a bill. The
 [version preceding usage checks](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/4e235834a3dfdb3b0b47ab2ed151dce685b052fc)
-for unfinished operations. It supports `q4t_rc5` but skips hosted usage
+supports `q4t_rc5` but skips hosted usage
 checks and can miss inconsistent model usage before polling.
 
 Before releasing tools or advancing a cursor, Responses readers check
@@ -142,8 +144,8 @@ Responses readers validate the original `background_options` before tool
 handoff or recovery. Keep the full request, key and checkpoint. Both `2h`
 and `8h` require standard, nonstreaming background work. A continuation ID
 adds no history. Send these options only to a supporting server. rev798 does
-not accept them. Preserve the [prior distribution](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/2b6b2e8aa74288f4236af211ec721a6f44cff243)
-and its state for existing operations.
+not accept them. Keep the [earlier distribution](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/2b6b2e8aa74288f4236af211ec721a6f44cff243)
+and state only for operations that used that version.
 
 The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and

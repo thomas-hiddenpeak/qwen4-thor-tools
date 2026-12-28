@@ -83,12 +83,12 @@ Responses 读取器会保存服务实际给出的 `max_output_tokens`。即使�
 发生冲突时，保留最后可信断点和已执行记录，停止交付工具。不要将实际取值写回原请求。
 已看到上限的读取器使用 `q4t_rc6`。只保留数字位置或旧格式断点时，无法推断此前的上限。
 [上一个版本](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/bae8d9e84b71f2eaf7dd7be13a6affd20425c161)无法打开新格式，旧任务继续保留原版本。
+缺少先前记录时，仅凭一次 JSON 查询无法判断服务选定的上限是否变化。
 
 Responses 读取器在交付工具、返回后台轮询状态和推进游标前核对用量。
 `tool_usage` 只出现在回包中。若提供该报告，搜索次数和图像用量要分别核对。
 完整回放应与原终态一致。缺少报告时用量未知，不能通过搜索动作数推算账单。
-核对工具用量前的[历史版本](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/4e235834a3dfdb3b0b47ab2ed151dce685b052fc)。
-该版本支持 `q4t_rc5`，但不核对托管工具用量，轮询前也可能漏检模型用量。
+核对工具用量前的[历史版本](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/4e235834a3dfdb3b0b47ab2ed151dce685b052fc)支持 `q4t_rc5`，但不核对托管工具用量，轮询前也可能漏检模型用量。
 
 Responses 读取器会在交付工具或推进游标前核对 `input_transformations` 的可见来源、顺序和前后一致性。
 不要将这个仅输出字段写回创建请求。MCP 审批决定会开启新一轮。活跃 `wait_agent` 接收的子消息保持在本轮。
@@ -99,7 +99,7 @@ Responses 读取器会在交付工具或推进游标前核对 `input_transformat
 
 Responses 读取器在交付工具或查回前校验原始 `background_options`。保存完整的请求、键和断点。
 `2h` 和 `8h` 要求后台、标准处理和非流式。关联标识不引用对话历史。
-仅在服务支持该字段时提交。rev798 还不支持。已有操作保留[原签发版本](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/2b6b2e8aa74288f4236af211ec721a6f44cff243)和状态。
+仅在服务支持该字段时提交。rev798 还不支持。仅对使用[此历史版本](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/tree/2b6b2e8aa74288f4236af211ec721a6f44cff243)的操作保留该版本及其状态。
 
 十文件包不含 Chat 辅助模块。已存 Chat 操作请选择包含 Chat 辅助模块的包。
 使用完整归档并保留原始相对路径。包内包含 Python 模块、Node ES 模块和 Responses 的
