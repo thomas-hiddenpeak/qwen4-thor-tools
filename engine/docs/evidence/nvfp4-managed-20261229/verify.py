@@ -52,8 +52,12 @@ def memory(row, profile):
 
 def quota(row):
     assert row["enabled"] and row["event"] == "server_destroyed" and not row["poisoned"]
-    assert not any(row[key] for key in ("entries", "live_bytes", "pending_bytes",
-                                        "unknown_bytes", "charged_bytes"))
+    assert row["scope"] == "process_requested_cuda_bytes" and row["physical_ram_limit"] is False
+    assert 0 < row["peak_bytes"] <= row["limit_bytes"] == 118728574156
+    for key in ("entries", "live_bytes", "pending_bytes", "unknown_bytes", "charged_bytes",
+                "byte_rejections", "entry_rejections", "stream_rejections",
+                "contract_failures", "backend_failures"):
+        assert type(row[key]) is int and row[key] == 0
 
 
 def groups(rows):
@@ -94,6 +98,8 @@ def capacity(proof, review, host):
 
 def trials(group, name, trial_sha):
     lease(group["lease"])
+    pids = {r["pid"] for r in group["rows"]}
+    assert len(pids) == 4 and all(type(pid) is int and pid > 1 for pid in pids)
     for (_, profile), row in groups(group["rows"]).items():
         assert row["files"]["qualification-model.json"] == trial_sha
         assert row["threshold"] == GATE[profile]
@@ -140,6 +146,8 @@ def preflight():
     assert len(source["plan"]["retained_fallback_inputs"]) == 3
     assert source["plan"]["inputs"] == 1215
     assert review["control_binding_sha256"] == sha("binding.json")
+    assert binding["measured"]["live_worker_files"] == binding["delivered"]["live_worker_files"]
+    assert review["live"]["lease"]["sha256"]["exit.json"] != review["application"]["lease"]["sha256"]["exit.json"]
     assert binding["qualified_engine_only"] and review["images"] == binding["delivered"]
     assert len({valid(review["images"][r]["engine_sha256"]) for r in ROLES}) == 2
     assert len({source["roles"][r]["source"] for r in ROLES}) == 2
@@ -159,6 +167,9 @@ def preflight():
 
 def managed(review):
     candidate = read("candidate.json")
+    assert candidate["format"] == "q4t-native-service-candidates-v1"
+    assert valid(candidate["primary"]["manifest_sha256"]) != valid(candidate["fallback"]["manifest_sha256"])
+    dispatcher = valid(read("host.json")["control"]["files"]["q4t"]["sha256"])
     assert not any(candidate[k] for k in ("deployment_authorized", "model_actions",
                                            "managed_service_accepted"))
     assert valid(candidate["forward_sha256"]) != valid(candidate["reverse_sha256"])
@@ -168,6 +179,9 @@ def managed(review):
     for role, sdk in zip(ROLES, ("2.8.1", "2.33.0")):
         row = observations[role]
         assert row["engine"] == review["images"][role]["engine_sha256"]
+        assert row["dispatcher"] == dispatcher and candidate[role]["interruption_profiles"] == 3
+        for field in ("decision_sha256", "engine_manifest_sha256", "registry_sha256"):
+            valid(candidate[role][field])
         assert row["manifest_sha256"] == valid(candidate[role]["manifest_sha256"])
         assert candidate[role]["images_sha256"] == review["images"][role]["images_sha256"]
         assert row["sdk"] == sdk and row["model_starts"] == 1
