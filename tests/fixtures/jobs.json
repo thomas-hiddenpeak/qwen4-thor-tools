@@ -1,0 +1,61 @@
+{
+  "batch": {
+    "id": "batch_11111111111111111111111111111111",
+    "object": "batch",
+    "status": "completed",
+    "model": "sample",
+    "metadata": null,
+    "created_at": 100,
+    "expires_at": 86500,
+    "in_progress_at": 101,
+    "finalizing_at": 102,
+    "completed_at": 103,
+    "request_counts": {"total": 1, "completed": 1, "failed": 0},
+    "output_file_id": "file_22222222222222222222222222222222",
+    "error_file_id": null,
+    "errors": null
+  },
+  "request": {
+    "input_file_id": "file_33333333333333333333333333333333",
+    "completion_window": "24h",
+    "endpoint": "/v1/embeddings"
+  },
+  "input": {
+    "custom_id": "example",
+    "method": "POST",
+    "url": "/v1/embeddings",
+    "body": {"model": "sample", "input": "blue"}
+  },
+  "row": {
+    "id": "batch_req_tool_run_44444444444444444444444444444444",
+    "custom_id": "example",
+    "response": {
+      "request_id": "req_tool_run_55555555555555555555555555555555",
+      "status_code": 200,
+      "body": {"model": "sample", "object": "list", "data": [{"object": "embedding", "index": 0, "embedding": [1]}]}
+    },
+    "error": null
+  },
+  "eval": {
+    "id": "eval_sample",
+    "object": "eval",
+    "name": "Example",
+    "metadata": null,
+    "created_at": 123,
+    "data_source_config": {"type": "custom", "schema": {"type": "object"}},
+    "testing_criteria": []
+  },
+  "capabilities": {
+    "evals": {
+      "write_receipts": {
+        "header": "Idempotency-Key",
+        "lookup_field": "q4t_replay_only",
+        "lookup_value": true,
+        "match": "same_client_key_target_and_body",
+        "replay": "current_resource",
+        "missing_receipt": "stored_write_outcome_unknown",
+        "post_paths": ["/v1/evals/{eval_id}"]
+      }
+    }
+  }
+}
