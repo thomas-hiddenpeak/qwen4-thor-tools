@@ -4,6 +4,7 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import runpy
 import sys
 
@@ -97,12 +98,30 @@ def replay(root, name, capture=None):
 def verify():
     root = HERE.parents[2]
     packages = json.loads((HERE/'packages.json').read_bytes())
-    assert set(packages['archives']) == {'title', 'followup', 'lookup', 'reader'}
-    for key, info in packages['archives'].items():
-        assert (info['previous'] != info['sha256']) == (key in {'title', 'followup'})
-    for suffix in ('py', 'mjs'):
-        path = 'tools/serve_responses/write_client.'+suffix
-        assert packages['files'][path] == sha256((root/path).read_bytes()).hexdigest()
+    for workflow in ('change-checks.yml', 'host-checks.yml'):
+        text = (root/'.github/workflows'/workflow).read_text()
+        assert re.findall(r'repository: thomas-hiddenpeak/qwen4-thor-tools\s+ref: ([0-9a-f]{40})\b',
+                          text) == [packages['tools_commit']]
+    previous = json.loads((HERE/'clients-before.json').read_bytes())
+    current = json.loads((HERE/'clients-after.json').read_bytes())
+    counts = {'title': 16, 'followup': 10, 'lookup': 14, 'reader': 8}
+    assert packages['archives'].keys() == previous['archives'].keys() == current['archives'].keys() == counts.keys()
+    for key, count in counts.items():
+        old = previous['archives'][key]['sha256']
+        record = current['archives'][key]
+        new = record['sha256']
+        assert packages['archives'][key] == dict(previous=old, sha256=new, files=count)
+        assert (old != new) == (key in {'title', 'followup'})
+        if old != new:
+            assert record['previous_tools_commit'] == packages['tools_base']
+            assert record['previous_sha256'] == old
+            assert record['receipt'] == str((HERE/'packages.json').relative_to(root))
+    assert previous['files'].keys() == current['files'].keys()
+    changed = {p: h for p, h in current['files'].items() if previous['files'][p] != h}
+    assert changed == packages['files'] and set(changed) == {
+        'tools/serve_responses/write_client.'+suffix for suffix in ('py', 'mjs')}
+    for path, digest in changed.items():
+        assert digest == sha256((root/path).read_bytes()).hexdigest()
     for name in ('before', 'after'):
         replay(root, name)
 
