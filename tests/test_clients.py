@@ -151,6 +151,27 @@ except ResponseStreamProtocolError as error:
     assert 'image' in str(error)
 else:
     raise AssertionError('Two confirmed images require an effective policy')
+controls = dict(input='Q', stream=True, stream_options=dict(include_obfuscation=False))
+probe = Mock()
+probe.with_options.return_value.beta = None
+fetch = probe.with_options.return_value.responses.retrieve
+fetch.side_effect = TimeoutError
+mark = ResponseStreamCursor('resp_a', 1)
+try:
+    resume_stored_response(probe, controls, cursor=mark, beta=True)
+except TimeoutError:
+    pass
+fetch.assert_called_once_with('resp_a', stream=True, starting_after=1, include_obfuscation=False,
+                              extra_query={'beta':'true'})
+assert mark.sequence_number == 1 and not mark.terminal
+for extra in (dict(seed=False), dict(request_timeout_ms=0), dict(request_id='missing'),
+              dict(stream_options=dict(include_usage=True))):
+    try:
+        response_client_calls(reply, request=dict(controls, tools=request['tools'], **extra))
+    except ResponseStreamProtocolError:
+        pass
+    else:
+        raise AssertionError('Released a tool for invalid create controls')
 old = dict(type='function_call_output', call_id='old', output=[dict(type='input_image', file_id='f', detail='auto')])
 body = dict(input=[old], tools=request['tools'], previous_response_id='prev')
 answer = dict(reply, previous_response_id='prev')
@@ -222,6 +243,17 @@ for (const bad of [reply,{...reply,image:null},{...reply,image:{context_compress
 }
 const partial = {input:pair.input,tools:request.tools,previous_response_id:'prev'};
 assert.throws(() => responseClientCalls({...reply,previous_response_id:'prev'},{request:partial}),/image/);
+const controls = {input:'Q',stream:true,stream_options:{include_obfuscation:false}};
+const mark = new ResponseStreamCursor('resp_a',1);
+const requests = [];
+const probe = {responses:{retrieve(id,query) { requests.push([id,query]); throw Error('lost'); }}};
+await assert.rejects(resumeStoredResponse(probe,controls,{cursor:mark,beta:true}),/lost/);
+assert.deepEqual(requests,[['resp_a',{stream:true,starting_after:1,include_obfuscation:false,beta:'true'}]]);
+assert.deepEqual([mark.sequence_number,mark.terminal],[1,false]);
+for (const extra of [{seed:false},{request_timeout_ms:0},{request_id:'missing'},{stream_options:{include_usage:true}}]) {
+  assert.throws(() => responseClientCalls(reply,{request:{...controls,tools:request.tools,...extra}}),
+    ResponseStreamProtocolError);
+}
 const old = {type:'function_call_output',call_id:'old',output:[{type:'input_image',file_id:'f',detail:'auto'}]};
 const body = {input:[old], tools:request.tools, previous_response_id:'prev'};
 const answer = {...reply,previous_response_id:'prev'};

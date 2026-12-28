@@ -7,21 +7,21 @@
 
 ## Chat 和 Responses 客户端
 
-仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b42a0548144d704f7b351fa0ed7002c50bb872b0/docs/evidence/serve-image-policy-20261228/README.md)
+仅用本仓即可构建发行记录查询客户端，或重建与[引擎交接记录](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24369706eb7d7a7803aa6e4b4cb54d50da86fdab/docs/evidence/serve-stream-options-20261228/README.md)
 相同的三份客户端归档。服务端可脱离这些应用客户端运行。请从可信、干净的 Git 检出开始，浅克隆也可使用。
 在 Linux 上打包需要 Python 3.11 或更新版本、支持 `archive --mtime` 的 Git 和 GNU gzip。
 无需引擎仓、模型、运行中的服务或已安装的 OpenAI SDK。
 
 | 包 | 选择方式 | 文件数 | SHA-256 前缀 |
 |---|---|---:|---|
-| 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `8dcad6892616` |
-| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `4be715a0007c` |
-| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `50e798963b5c` |
-| 可恢复的两轮发行记录查询 | `--release-lookup` | 14 | `ee8b8b98964a` |
+| 单轮 Chat 与 Responses 读取器 | 默认 | 8 | `bad72e2916b2` |
+| Responses 工具续答和写入恢复 | `--tool-followup` | 10 | `894b30676add` |
+| 以上两组加项目标题与引用校验 | `--project-title` | 16 | `fbbdcba54bae` |
+| 可恢复的两轮发行记录查询 | `--release-lookup` | 14 | `8d147749ecdd` |
 
 十文件包不含 Chat 辅助模块。已存 Chat 操作请选择包含 Chat 辅助模块的包。
 使用完整归档并保留原始相对路径。包内包含 Python 模块、Node ES 模块和 Responses 的
-TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b42a0548144d704f7b351fa0ed7002c50bb872b0/docs/evidence/serve-image-policy-20261228/README.md#恢复前检查)。
+TypeScript 类型声明。接入实际 SDK 时参阅[本版恢复规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24369706eb7d7a7803aa6e4b4cb54d50da86fdab/docs/evidence/serve-stream-options-20261228/README.md#恢复前检查)。
 
 ```sh
 python3 -IB tools/client_handoff.py --build
@@ -41,8 +41,8 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 ```
 
 [clients.json](clients.json) 记录完整摘要、上游源码提交和交付回执。
-前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f80fa1b6a127c0fbf051e831ab21b9ac5507542d/tools)逐字节相同。
-核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b42a0548144d704f7b351fa0ed7002c50bb872b0/tools/ci/client_handoff.py)。
+前三套包的文件与[原始源码](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/99c68c03b4557b3cbc13e1fced1ceeaece067526/tools)逐字节相同。
+核验工具沿用[引擎打包逻辑](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24369706eb7d7a7803aa6e4b4cb54d50da86fdab/tools/ci/client_handoff.py)。
 保留 [MIT 许可](LICENSE) 和源码中的 Unicode 声明。后续更新时成组替换匹配的源码和回执。
 已有操作沿用签发包、原请求与断点。前三套包可从该操作最初的引擎交接记录取回相同 SHA-256 的完整归档。
 不能为修复安装而重发写入。
@@ -62,7 +62,7 @@ Python 收据程序，服务端无需运行该程序。
    保留原始字节。读取器要求第 4 至 6 行依次为 publication 开头、PASS 状态和版本号。
    回答对应这份记录。如需确认服务当前状态，请另行检查。
 3. 从解包根目录运行应用，准备私有父目录 `.q4t-work/` 或 `build/`。在其下选择未占用的操作路径，
-   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/f80fa1b6a127c0fbf051e831ab21b9ac5507542d/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
+   由客户端创建操作目录。参考 [Python 和 Node 示例](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/99c68c03b4557b3cbc13e1fced1ceeaece067526/docs/APPLICATION_SERVICE.md#客户端与恢复边界)
    配置匹配的 SDK 和服务的创建回执能力。两个查询类位于
    `tools/examples/response_project_receipt.py` 与 `tools/examples/js/response_project_receipt.mjs`。
 
@@ -86,7 +86,11 @@ Python 收据程序，服务端无需运行该程序。
 读取器会核对已生效的图像策略，并将已确认的开关
 写入 `q4t_rc4` 断点，恢复时继续核对。旧读取器无法打开这种断点。
 
-沿用[前版包](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/797eeb0f0d08376b63e5e6328a61c7e17ded2a3a/clients.json)时，应用须在操作前自行核对图像策略。
+Responses 的续流与完整重放 GET 会传递原请求中显式指定的
+`stream_options.include_obfuscation`。省略时沿用服务默认填充。该选项只用于 `stream: true`，
+不能混用 Chat 的 `include_usage`。保留原始 JSON，核对种子、超时和成对的取消字段，日志中不要写入取消值。
+
+沿用[前版包](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/58e36e351e9b0d493b3c5d821fa0094d6fa04821/clients.json)时，续流 GET 使用默认填充。应用须自行检查创建控制字段。
 未决操作保留签发客户端、原键和断点。
 
 ## 项目查询、日志对账与文件分页

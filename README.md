@@ -10,7 +10,7 @@ stops, installs or upgrades a model or a service.
 
 Use this repository alone to build a release lookup client or reproduce the
 three client archives from the
-[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b42a0548144d704f7b351fa0ed7002c50bb872b0/docs/evidence/serve-image-policy-20261228/README.md).
+[engine handoff](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24369706eb7d7a7803aa6e4b4cb54d50da86fdab/docs/evidence/serve-stream-options-20261228/README.md).
 The server runs independently of these application clients. Start from a trusted,
 clean Git checkout. A shallow clone works. Packaging on Linux uses Python 3.11
 or later, Git with `archive --mtime` and GNU gzip. It needs no engine, model,
@@ -18,16 +18,16 @@ running service or installed OpenAI SDK.
 
 | Package | Select with | Files | SHA-256 prefix |
 |---|---|---:|---|
-| Single-turn Chat and Responses readers | Default | 8 | `8dcad6892616` |
-| Responses tool continuation and write recovery | `--tool-followup` | 10 | `4be715a0007c` |
-| Both sets plus project title and citation checks | `--project-title` | 16 | `50e798963b5c` |
-| Recoverable two-turn release lookup | `--release-lookup` | 14 | `ee8b8b98964a` |
+| Single-turn Chat and Responses readers | Default | 8 | `bad72e2916b2` |
+| Responses tool continuation and write recovery | `--tool-followup` | 10 | `894b30676add` |
+| Both sets plus project title and citation checks | `--project-title` | 16 | `fbbdcba54bae` |
+| Recoverable two-turn release lookup | `--release-lookup` | 14 | `8d147749ecdd` |
 
 The ten-file package excludes Chat helpers. Choose a package with Chat helpers
 for stored Chat operations. Keep the whole package and
 its paths together. The files include Python modules, Node ES modules and
 Responses TypeScript declarations. Follow the
-[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b42a0548144d704f7b351fa0ed7002c50bb872b0/docs/evidence/serve-image-policy-20261228/README.md#恢复前检查)
+[recovery rules for this revision](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24369706eb7d7a7803aa6e4b4cb54d50da86fdab/docs/evidence/serve-stream-options-20261228/README.md#恢复前检查)
 when supplying a live SDK client.
 
 ```sh
@@ -51,9 +51,9 @@ python3 -IB tools/client_handoff.py --check "$archive" &&
 
 [clients.json](clients.json) records the full digests, upstream source commit
 and delivery receipts. The first three packages match the
-[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/f80fa1b6a127c0fbf051e831ab21b9ac5507542d/tools)
+[original sources](https://github.com/thomas-hiddenpeak/qwen4-thor/tree/99c68c03b4557b3cbc13e1fced1ceeaece067526/tools)
 byte for byte. The verifier adapts the
-[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/b42a0548144d704f7b351fa0ed7002c50bb872b0/tools/ci/client_handoff.py).
+[engine packaging routines](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/24369706eb7d7a7803aa6e4b4cb54d50da86fdab/tools/ci/client_handoff.py).
 Keep the [MIT license](LICENSE) and embedded Unicode notices. A future update
 must replace the matching sources and receipt together. Keep existing
 operations on the issuing package with their original requests and checkpoints.
@@ -85,7 +85,7 @@ runs on the server.
    or `build/` parent. Choose a fresh operation path below it and let the
    client create the directory. Use the matching SDK and the service's
    creation receipt capabilities as in the
-   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/f80fa1b6a127c0fbf051e831ab21b9ac5507542d/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
+   [Python and Node examples](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/99c68c03b4557b3cbc13e1fced1ceeaece067526/docs/APPLICATION_SERVICE.md#客户端与恢复边界).
    The two lookup classes are in `tools/examples/response_project_receipt.py`
    and `tools/examples/js/response_project_receipt.mjs`.
 
@@ -124,8 +124,15 @@ When the reader observes a resolved compression mode, it checks that mode
 on resume and saves it in `q4t_rc4` checkpoints. Older readers cannot
 open these checkpoints.
 
-With the [previous packages](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/797eeb0f0d08376b63e5e6328a61c7e17ded2a3a/clients.json),
-verify the image policy in the application before acting. Keep unresolved
+A Responses streaming GET now carries an explicit
+`stream_options.include_obfuscation` choice on both resume and full replay.
+Omission leaves padding at the service default. Only use this option with
+`stream: true`. Chat's `include_usage` is invalid here. Keep the original
+JSON and check the seed, timeout and cancellation fields. Do not log
+cancellation values.
+
+With the [previous packages](https://github.com/thomas-hiddenpeak/qwen4-thor-tools/blob/58e36e351e9b0d493b3c5d821fa0094d6fa04821/clients.json),
+streaming GETs use the default padding. Validate create-only fields in the application. Keep unresolved
 operations on their issuing client with the original keys and checkpoints.
 
 ## Project queries, journal inspection and Files
