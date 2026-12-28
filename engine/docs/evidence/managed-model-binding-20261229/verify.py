@@ -79,15 +79,25 @@ def check_business(run, engine):
             'running instance or fault')
     require(run['before'] == dict(controller=0, model=0) and
             len(run['generations']) == 2, 'starts')
+    seen = set()
+    last_created = 0
     for number, generation in enumerate(run['generations'], 1):
         require(generation['generation'] == number and
                 generation['program_and_location_verified'] is True and
                 len(generation['chat']) == 2, 'generation and executable')
+        previous_end = last_created
         for (prompt, wanted), chat in zip(QUESTIONS, generation['chat']):
             require(chat['request'] == dict(model=MODEL, temperature=0, max_tokens=32,
                     reasoning_effort='none', messages=[dict(role='user', content=prompt)]),
                     'request')
             reply = chat['response']
+            require(isinstance(reply['id'], str) and reply['id'].strip() and
+                    reply['id'] not in seen, 'duplicate or missing response ID')
+            seen.add(reply['id'])
+            require(type(reply['created']) is int and reply['created'] > 0 and
+                    reply['created'] >= last_created and reply['created'] > previous_end,
+                    'responses out of order across recovery')
+            last_created = reply['created']
             choice, = reply['choices']
             require(reply['model'] == MODEL and reply['object'] == 'chat.completion'
                     and choice['message']['role'] == 'assistant' and
@@ -101,6 +111,8 @@ def check_business(run, engine):
             and run['ledger']['quarantine'] is None, 'recovery ledger')
     for stop in (run['stop'], run['final']):
         require(stop['generations'] == run['ledger']['generations'] and
+                stop['revision'] == run['ledger']['revision'] and
+                stop['live_control'] is False and
                 stop['state'] == stop['desired'] == 'STOPPED' and
                 stop['quarantine'] is None and stop['business_ready'] is False and
                 stop['stop_durable'] is True and stop['cleanup_confirmed'] is True,
@@ -113,6 +125,7 @@ def main(root=HERE):
     lease = read('lease')
     nvml = lease['nvml_session']
     require(lease['status'] == 'COMPLETED' and lease['child_returncode'] == 0 and
+            lease['lock_path'] == 'gpu-exclusive.lock' and
             lease['lease_inherited_by_child'] is True and lease['compute_backend'] == 'nvml'
             and nvml['status'] == 'OK' and nvml['worker_reaped'] is True and
             nvml['worker_returncode'] == 0 and nvml['completed_queries'] == nvml['queries'] > 0,
