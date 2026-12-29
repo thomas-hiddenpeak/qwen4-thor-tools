@@ -4,10 +4,26 @@ import hashlib
 import json
 from pathlib import Path
 
-from transformers import AutoTokenizer
+
+def fit_prompt(length, depth, render, key):
+    """Retry a tokenization cycle with the next complete filler record."""
+    for start in range(4):
+        budget = length - 150
+        tried = set()
+        for _ in range(16):
+            if budget in tried or budget <= 0:
+                break
+            tried.add(budget)
+            prompt, actual = render(start, budget, int(budget * depth))
+            if actual == length:
+                return prompt
+            budget += length - actual
+    raise RuntimeError(f'{key}: cannot prepare exact length')
 
 
 def main():
+    from transformers import AutoTokenizer
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model-dir', required=True)
     parser.add_argument('--output', type=Path, required=True)
@@ -23,6 +39,9 @@ def main():
     text = ''.join(f'Record {i}: {notes[i % 4]}\n' for i in range(20000))
     # This overfilled preparation buffer is trimmed before any HTTP request.
     filler = tok.encode(text, add_special_tokens=False)
+    offsets = [len(tok.encode(line, add_special_tokens=False))
+               for line in text.splitlines(keepends=True)[:len(notes)]]
+    starts = [sum(offsets[:i]) for i in range(len(notes))]
     items = []
     for length in [1024, 4096, 8192, 45056, 204800]:
         for depth in ([0.1, 0.5, 0.9] if length <= 8192 else [0.5]):
@@ -32,22 +51,20 @@ def main():
                       'This is the authoritative audit_code.\n')
             question = ('\nQuestion: What is the audit_code in the authoritative audit '
                         'record? Return only the six digits, with no explanation.\n')
-            budget = length - 150
-            for _ in range(16):
-                pos = int(budget * depth)
-                body = tok.decode(filler[:pos]) + needle + tok.decode(filler[pos:budget]) + question
+
+            def render(start, budget, pos):
+                first = starts[start]
+                body = (tok.decode(filler[first:first + pos]) + needle +
+                        tok.decode(filler[first + pos:first + budget]) + question)
                 messages = [
                     {'role': 'system', 'content': 'Read the document and answer the question exactly. Do not explain your answer.'},
                     {'role': 'user', 'content': body},
                 ]
                 prompt = tok.apply_chat_template(
                     messages, tokenize=False, add_generation_prompt=True, enable_thinking=False)
-                actual = len(tok.encode(prompt, add_special_tokens=False))
-                if actual == length:
-                    break
-                budget += length - actual
-            else:
-                raise RuntimeError(f'{key}: cannot prepare exact length ({actual})')
+                return prompt, len(tok.encode(prompt, add_special_tokens=False))
+
+            prompt = fit_prompt(length, depth, render, key)
             if prompt.count(answer) != 1:
                 raise RuntimeError(f'{key}: ambiguous answer in prompt')
             items.append({

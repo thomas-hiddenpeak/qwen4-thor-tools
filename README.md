@@ -101,6 +101,12 @@ and checks the `qwen4-35b-a3b` ID on requests and responses. Keep MTP off
 and experts resident. Use references generated with this model. The default
 profile and existing Flash reference files remain unchanged.
 
+For exact-length retrieval, prepare the 11 prompts once with the local
+tokenizer and reuse the directory with `--fixtures` on both sides. When
+retokenization skips the target length, the generator retries from the
+next complete filler record, at most three times. The template, insertion
+depth, unique answer, exact server token count and stop checks still apply.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),
