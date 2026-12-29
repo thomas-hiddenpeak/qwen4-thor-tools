@@ -22,6 +22,8 @@ from response_identity import response_identity
 
 ROOT = Path(__file__).resolve().parents[2]
 LENGTHS = [1024, 4096, 8192, 45056, 204800]
+FLASH = 'qwen3.8-flash-next'
+QWEN4 = 'qwen4-35b-a3b'
 
 
 def save(path, value):
@@ -187,7 +189,7 @@ def run_checked_client(command, env, log, check, receipt_path):
 
 def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
              evalscope, model, port, env, server, bounded, capacity, mode,
-             *, process_check=None):
+             *, process_check=None, model_id=FLASH):
     """Collect all available evidence even when the client returns nonzero."""
     parsed, boundaries, commands = [], [], []
     lines = inputs.read_text().splitlines()
@@ -201,7 +203,7 @@ def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
             client_dir.mkdir()
             client_inputs = client_dir / 'requests.jsonl'
             client_inputs.write_text(lines[attempt] + '\n')
-        cmd = [str(evalscope), 'perf', '--model', 'qwen3.8-flash-next',
+        cmd = [str(evalscope), 'perf', '--model', model_id,
                '--url', f'http://127.0.0.1:{port}/v1/chat/completions',
                '--api', 'openai', '--tokenizer-path', str(model),
                '--dataset', 'line_by_line', '--dataset-path', str(client_inputs),
@@ -249,6 +251,10 @@ def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
             text = ''.join(c.get('delta', c.get('message', {})).get('content', '') for c in choices)
             finish = [c['finish_reason'] for c in choices if c.get('finish_reason')]
             wire_request = json.loads(row[6])
+            if model_id == QWEN4 and (
+                    wire_request.get('model') != model_id or not choices or
+                    any(m.get('model') != model_id for m in messages if m.get('choices'))):
+                raise RuntimeError(f'{label}: unexpected model in Qwen4 request or response')
             prompt = wire_request['prompt']
             timing = request_timing(row[7], row[8], before, after)
             number = len(parsed) + 1
@@ -308,6 +314,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--binary', type=Path, default=ROOT / 'build/q4t')
     parser.add_argument('--model-dir', type=Path, required=True)
+    parser.add_argument('--qwen4-35b', action='store_true',
+                        help='Use the Qwen4-35B text ID and its local tokenizer-compat directory')
     parser.add_argument('--port', type=int, default=8000)
     parser.add_argument('--startup-timeout', type=int, default=180,
                         help='Seconds to wait for model loading before HTTP requests')
@@ -366,6 +374,16 @@ def main():
     parser.add_argument('--mtp-k', type=int, default=3,
                         help='MTP speculative steps k (serve default 3)')
     args = parser.parse_args()
+    model = args.model_dir.resolve()
+    tokenizer = model
+    model_id = FLASH
+    if args.qwen4_35b:
+        if args.mtp or args.mtp_default or args.mtp_subset_head or args.moe_resident_slots:
+            parser.error('--qwen4-35b requires resident experts and non-speculative decoding')
+        tokenizer = model / 'tokenizer-compat'
+        if not (tokenizer / 'tokenizer.json').is_file():
+            parser.error('missing Qwen4 tokenizer-compat/tokenizer.json')
+        model_id = QWEN4
     if args.perf_repeats <= 0:
         parser.error('--perf-repeats must be positive')
     if args.mode != 'performance' and (args.perf_lengths is not None or args.perf_repeats != 3):
@@ -431,7 +449,6 @@ def main():
         save(out / 'performance-plan.json', plan)
         print(f"Performance scope: {plan['scope']}; performance acceptance is not implied", flush=True)
     binary = args.binary.resolve()
-    model = args.model_dir.resolve()
     env = os.environ.copy()
     removed = {}
     for key in list(env):
@@ -466,7 +483,7 @@ def main():
             shutil.copytree(args.fixtures, prepared)
         else:
             subprocess.run([str(python), str(ROOT / 'tools/evalscope/prepare_quality.py'),
-                            '--model-dir', str(model), '--output', str(prepared)], check=True)
+                            '--model-dir', str(tokenizer), '--output', str(prepared)], check=True)
         manifest = json.loads((prepared / 'manifest.json').read_text())
         if any(row['length'] + 32 > args.max_len for row in manifest):
             raise RuntimeError('quality input + output exceeds requested max_len')
@@ -480,7 +497,7 @@ def main():
                 first = (args.fixtures / f'context-{length}/requests.jsonl').read_text().splitlines()[0]
             else:
                 subprocess.run([str(python), str(ROOT / 'tools/evalscope/prepare_inputs.py'),
-                                '--model-dir', str(model), '--length', str(length),
+                                '--model-dir', str(tokenizer), '--length', str(length),
                                 '--number', '1', '--snap-records',
                                 '--output', str(target)], check=True)
                 first = target.read_text().splitlines()[0]
@@ -498,7 +515,7 @@ def main():
         prepared.mkdir()
         target = prepared / 'context-1024.jsonl'
         subprocess.run([str(python), str(ROOT / 'tools/evalscope/prepare_inputs.py'),
-                        '--model-dir', str(model), '--length', '1024', '--number', '1',
+                        '--model-dir', str(tokenizer), '--length', '1024', '--number', '1',
                         '--output', str(target)], check=True)
         cases = [(out / f'{"stream" if streaming else "nonstream"}-{limit}',
                   target, 1, 1024, 1024, limit, streaming)
@@ -575,9 +592,10 @@ def main():
                 case.mkdir()
                 shutil.copyfile(inputs, case / 'requests.jsonl')
                 parsed = run_case(out, case, inputs, count, minimum, maximum,
-                                  tokens, streaming, evalscope, model, args.port,
+                                  tokens, streaming, evalscope, tokenizer, args.port,
                                   env, server, args.mode == 'performance' and
-                                  args.perf_lengths is not None, capacity, args.mode)
+                                  args.perf_lengths is not None, capacity, args.mode,
+                                  model_id=model_id)
                 if not all(isinstance(r['actual_input'], int) and
                            isinstance(r['actual_output'], int) and
                            0 < r['actual_input'] + r['actual_output'] <=
