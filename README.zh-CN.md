@@ -49,6 +49,27 @@ git -C .q4t-work/qa rev-parse HEAD HEAD^
 `--check-origin --engine /path/to/engine`，还可对照首批迁移 `28d4da614`
 和引擎原件。须在本地保有两仓的原始提交。单用客户端无需检出引擎。
 
+### 核对 Qwen4-35B-A3B NVFP4 文本路径
+
+使用 RadixArk 的 `b5e5f103d0413640b83981af5b9cb932fd0e6d53` 权重。
+离线诊断使用支持 CPU float8 的 PyTorch、safetensors 和 tiktoken。
+程序不导入模型目录的代码。引擎和已记录结果的复核程序均无需这些包。
+
+新采样遵守[引擎 GPU 独占规则](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/main/AGENTS.md)。
+在新的私有工作区中执行 `q4t_text_capture "$MODEL" "$CAPTURE"`。
+在跟踪目录中为 `q4t generate "The capital of France is" --model-dir "$MODEL" --no-mtp --max-prefill 512 --max-tokens 2`
+设置 `Q4T_MLP_DUMP=diag Q4T_MOE_DUMP=diag`。中间张量只保留在本机。
+
+```bash
+python3 -IB tools/qwen4_text_boundaries.py "$MODEL" "$CAPTURE" "$TRACE"
+python3 -IB tools/qwen4_text_reference.py "$MODEL" --capture "$CAPTURE" --next
+```
+
+首条命令固定每层输入核对算子、路由与解码状态。第二条命令用 W4A4 专家在 CPU
+独立递推。两者均针对短文本。第一批 Thor 候选的贪心 token 相同，
+整链 logits 误差超过 15%，第二条命令非零退出。请单独保留这项失败。
+NVIDIA 权重载荷不同，不能互认这些结果。
+
 ### 核对 Flash NVFP4 兼容性
 
 在[引擎 #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719) 的配套工作区运行
