@@ -118,6 +118,29 @@ def lease(data, command, failed=False):
             data["child_returncode"] == int(failed), "GPU lease")
 
 
+def identities(obs):
+    assets = obs["assets"]
+    require(set(assets) == {"l2a", "diag_tc", "breakdown", "http1", "replay1"},
+            "missing stage")
+    keys = {"q4t", "q4t_text_capture", "l2.py", "qwen4_text_reference.py"}
+    for row in assets.values():
+        require(set(row) == keys and
+                all(re.fullmatch("[a-f0-9]{64}", v) for v in row.values()), "asset identity")
+    require(len({row["q4t"] for row in assets.values()}) == 1, "changed engine")
+    require(assets["l2a"] == assets["breakdown"] and
+            assets["http1"] == assets["diag_tc"] and
+            assets["l2a"]["q4t_text_capture"] == assets["http1"]["q4t_text_capture"]
+            and assets["replay1"]["q4t_text_capture"] != assets["l2a"]["q4t_text_capture"],
+            "capture identity")
+    ref = "qwen4_text_reference.py"
+    require(assets["l2a"][ref] != assets["replay1"][ref] == assets["http1"][ref]
+            and re.fullmatch("[a-f0-9]{64}", obs["capture_reference"])
+            and re.fullmatch("[a-f0-9]{64}", obs["offline_reference"]), "reference identity")
+    require(len(obs["direct_layers"]) == 40 and
+            all(re.fullmatch("[a-f0-9]{64}", v) for v in obs["captures"].values()),
+            "capture digests")
+
+
 def verify():
     for args in (["l2a", "capture", "direct", "chat", "flash"],
                  ["diag_tc", "tc"], ["breakdown", "direct"],
@@ -134,8 +157,8 @@ def verify():
             [v["local_reordered"] == v["official"]
              for _, v in sorted(obs["rebuilt_nvidia"].items())] == [True, False, False, False],
             "different payloads")
-    require(len(set(row["q4t"] for row in obs["assets"].values())) == 1 and
-            [m["id"] for m in obs["models"]["data"]] == [MODEL], "executable and model")
+    identities(obs)
+    require([m["id"] for m in obs["models"]["data"]] == [MODEL], "model")
     require(obs["direct"] == obs["flash"] == " Paris." and obs["server_exit"] == 0
             and obs["replay"].strip() ==
             "layers=40 slots=2 first=11751 second=13 decode_equal=1" and

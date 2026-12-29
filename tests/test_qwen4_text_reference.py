@@ -47,6 +47,21 @@ class Numerical(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ref.native(file, (4, 2))
 
+    def test_independent_decode_required(self):
+        with tempfile.TemporaryDirectory() as d:
+            capture = Path(d)
+            (capture / "decode.bf16").write_bytes(bytes(4))
+            with self.assertRaises(FileNotFoundError):
+                boundaries.check_replay(capture, 2)
+            replay = capture / "replay.bf16"
+            replay.write_bytes(b"bad!")
+            with self.assertRaises(ValueError):
+                boundaries.check_replay(capture, 2)
+            replay.write_bytes(bytes(4))
+            boundaries.check_replay(capture, 2)
+            with self.assertRaises(ValueError):
+                boundaries.check_replay(capture, 3)
+
     def test_causality_and_reset(self):
         spans = [101] * 16
         ids = list(ref.row_ids([5, 9, ref.EOS, 5], [11, 17, 19], spans, [0]*16))

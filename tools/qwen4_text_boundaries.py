@@ -95,7 +95,14 @@ def read_trace(folder, index, name, dim, dtype=torch.bfloat16):
     return torch.cat((prefill, read(2)))
 
 
+def check_replay(capture, vocabulary=248320):
+    decoded = (capture / "decode.bf16").read_bytes()
+    check(len(decoded) == vocabulary * 2 and
+          (capture / "replay.bf16").read_bytes() == decoded, "independent decode")
+
+
 def audit(model, capture, trace):
+    check_replay(capture)
     check((capture / "ids.txt").read_text().split() == list(map(str, IDS)), "prompt IDs")
     sequence = IDS + TOKENS[:1]
     previous = model.read(BASE + "embed_tokens.weight")[sequence].float()

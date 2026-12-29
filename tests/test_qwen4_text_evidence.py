@@ -21,6 +21,23 @@ def layer(i):
 
 
 class RecordedResults(unittest.TestCase):
+    def test_every_checked_stage_required(self):
+        row = {"q4t": "1"*64, "l2.py": "2"*64, "q4t_text_capture": "3"*64,
+               "qwen4_text_reference.py": "4"*64}
+        later = {**row, "qwen4_text_reference.py": "5"*64}
+        replay = {**later, "q4t_text_capture": "6"*64}
+        stages = dict(l2a=row, breakdown=row, http1=later, diag_tc=later, replay1=replay)
+        data = dict(assets=stages, capture_reference="7"*64, offline_reference="8"*64,
+                    captures={"logits": "9"*64}, direct_layers=["9"*64]*40)
+        VERIFY["identities"](data)
+        for k in stages:
+            with self.assertRaises(ValueError):
+                VERIFY["identities"](dict(data, assets={s: v for s, v in stages.items() if s != k}))
+        for key in replay:
+            changed = {**replay, key: "invalid"}
+            with self.assertRaises(ValueError):
+                VERIFY["identities"](dict(data, assets=dict(stages, replay1=changed)))
+
     def test_all_boundaries_required(self):
         data = dict(ids=VERIFY["IDS"], head_l2=[.0002, .0002], greedy=[11751, 13],
                     layers=[layer(i) for i in range(40)])
