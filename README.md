@@ -94,6 +94,13 @@ failures, checks the new trace and verifies the tool response against both
 the project version and a synthetic control. The numerical commands are
 unchanged. Do not transfer these results to NVIDIA's different payload.
 
+For the single-stream HTTP matrix in the paired engine workspace, add
+`--qwen4-35b` to `tools/evalscope/run_acceptance.py`. Pass the checkpoint
+root as `--model-dir`. The client uses its local `tokenizer-compat` directory
+and checks the `qwen4-35b-a3b` ID on requests and responses. Keep MTP off
+and experts resident. Use references generated with this model. The default
+profile and existing Flash reference files remain unchanged.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),
