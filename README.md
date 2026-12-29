@@ -107,6 +107,11 @@ retokenization skips the target length, the generator retries from the
 next complete filler record, at most three times. The template, insertion
 depth, unique answer, exact server token count and stop checks still apply.
 
+In the paired workspace for [engine #1730](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1730)
+run `python3 -IB docs/evidence/qwen4-35b-perf-20261229/verify.py` to replay
+the retained HTTP, numerical and GPU timing records offline. The verifier
+does not infer statistical equivalence or grant deployment approval.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),

@@ -81,6 +81,10 @@ NVIDIA 权重载荷不同，不能互认这些结果。
 重新编码跳过目标长度时，生成器依次从下一条完整填充记录开始，最多重试三次。
 模板、插入深度、答案唯一性、服务端精确词元数和停止条件保持不变。
 
+在[引擎 #1730](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1730) 的配套工作区
+运行 `python3 -IB docs/evidence/qwen4-35b-perf-20261229/verify.py`，
+离线复核保留的 HTTP、数值及 GPU 计时记录。复核不推断统计等价性，也不授予部署资格。
+
 ### 核对 Flash NVFP4 兼容性
 
 在[引擎 #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719) 的配套工作区运行
