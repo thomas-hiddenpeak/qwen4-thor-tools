@@ -66,6 +66,31 @@ Use `--check-origin --engine /path/to/engine` in place of `--check` to also
 compare the first transfer at `28d4da614` with the original engine objects.
 Keep both original commits locally. Client-only operations need no engine.
 
+### Cross-check Qwen4-35B-A3B NVFP4 text
+
+Use the RadixArk export at `b5e5f103d0413640b83981af5b9cb932fd0e6d53`.
+These offline diagnostics use PyTorch with CPU float8 support, safetensors and
+tiktoken. They never import code from the model directory. The engine and the
+recorded-result verifier both work without these packages.
+
+For a new capture, follow the [engine GPU lease rules](https://github.com/thomas-hiddenpeak/qwen4-thor/blob/main/AGENTS.md).
+Use a fresh private working directory. Run `q4t_text_capture "$MODEL" "$CAPTURE"`
+and run `q4t generate "The capital of France is" --model-dir "$MODEL" --no-mtp --max-prefill 512 --max-tokens 2`
+with `Q4T_MLP_DUMP=diag Q4T_MOE_DUMP=diag` in the trace directory.
+The traces contain private intermediate tensors. Keep them local.
+
+```bash
+python3 -IB tools/qwen4_text_boundaries.py "$MODEL" "$CAPTURE" "$TRACE"
+python3 -IB tools/qwen4_text_reference.py "$MODEL" --capture "$CAPTURE" --next
+```
+
+The first command checks each layer, routing and decoded state against known
+inputs. The second propagates a separate CPU trajectory with W4A4 experts.
+Both cover short text only. On the first Thor candidate the greedy tokens
+matched, but the unconditional logit errors exceeded 15% and the second
+command exited nonzero. Preserve that failure separately from the local
+checks. Do not transfer these results to NVIDIA's different payload.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),
