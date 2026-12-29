@@ -27,11 +27,43 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def lease(x, *, postprocess_failure=False):
+def lease(x, tag):
+    base = '$ENGINE/.q4t-work/q4-35b-perf-20261229'
+    qa = 'base-qa' if tag in ('baseline1', 'profile1') else 'hc-qa'
+    home = f'{base}/{qa}/.q4t-work/{tag}/isolated-home'
+    command = x['command']
+    require(command[:4] == ['env', f'HOME={home}', f'XDG_CACHE_HOME={home}/.cache',
+                           f'XDG_STATE_HOME={home}/.local/state']
+            and command[-2] == '--port' and command[-1].isdigit(), 'lease stage')
+    if tag in ('baseline1', 'profile1', 'pilot1'):
+        args = command[4:-2]
+        if tag == 'profile1':
+            require(set(args[:4]) == {f'{k}=1' for k in PROFILE}, 'diagnostic flags')
+            args = args[4:]
+        expected = ['python3', '-B', 'tools/evalscope/run_acceptance.py', '--mode',
+                    'performance', '--perf-lengths', '1024', '--perf-repeats',
+                    '1' if tag == 'profile1' else '3', '--binary',
+                    '$ENGINE/.q4t-work/q4-35b-20261229/build/q4t', '--model-dir',
+                    '$MODEL', '--qwen4-35b', '--output', f'.q4t-work/{tag}/http']
+        if tag != 'baseline1':
+            fixture = f'{base}/base-qa/.q4t-work/baseline1/http'
+            expected += ['--fixtures', fixture, '--reference', f'{fixture}/results.json']
+        require(args == expected, 'HTTP lease command')
+    else:
+        driver = {'numeric1': ['verify-numeric.py'], 'short1': ['paired.py', 'small'],
+                  'short2': ['resume.py', 'small'], 'long1': ['paired.py', 'long'],
+                  'matrix1': ['paired.py', 'performance']}[tag]
+        require(command[4:-2] == ['python3', '-IB', f'{base}/{driver[0]}', *driver[1:]],
+                'paired lease command')
     n = x['nvml_session']
+    shutdown = n['shutdown']
+    require(x['nvml_worker_lifetime'] == shutdown['worker_lifetime'] == 'lease'
+            and n['worker_pid'] == shutdown['worker_pid'] > 0
+            and shutdown['operation'] == 'shutdown' and shutdown['api_calls'] == ['shutdown'],
+            'NVML worker identity')
     # The first short quality run exited after the parent stopped. The
     # postprocessor matched a boolean field as well as the final event.
-    expected = ('COMMAND_FAILED', 1) if postprocess_failure else ('COMPLETED', 0)
+    expected = ('COMMAND_FAILED', 1) if tag == 'short1' else ('COMPLETED', 0)
     require(x['compute_backend'] == 'nvml'
             and (x['status'], x['child_returncode']) == expected and x['performance_acceptance'] is False
             and n['status'] == n['shutdown']['status'] == 'OK'
@@ -175,7 +207,10 @@ def timings():
 def numeric():
     old = HERE.parent / 'qwen4-35b-20261229'
     x = read('numeric')
-    contracts = (HERE / 'contracts.txt').read_text().splitlines()
+    transcript = (HERE / 'contracts.txt').read_bytes()
+    require(hashlib.sha256(transcript).hexdigest() ==
+            '506d839147cdb6aa52c9323b4ed1bb9cc78f4b6320d5eeef3a267b496b5d6b04', 'CPU transcript')
+    contracts = transcript.decode().splitlines()
     require(len({s for s in contracts if s.startswith('[PASS] ')}) == 61
             and contracts[-1] == '61 tests, 61 passed, 0 failed, 0 skipped', 'CPU contracts')
     require(x['capture'] == ['ordered_projection=pass cases=5',
@@ -188,7 +223,7 @@ def numeric():
 
 def pilot():
     for tag in ('baseline1', 'profile1', 'pilot1', 'numeric1'):
-        lease(read(tag + '-lease'))
+        lease(read(tag + '-lease'), tag)
     parent = http('baseline1', BASE)
     profile = http('profile1', BASE)
     candidate = http('pilot1', CANDIDATE)
@@ -213,12 +248,12 @@ def verify():
     require(hashlib.sha256((HERE / 'quality.json').read_bytes()).hexdigest() ==
             '78a3cd59aac97156b4a7e538322573c165c4bde76f86d18859476c693705e555',
             'frozen retrieval prompts')
-    lease(read('short1-lease'), postprocess_failure=True)
-    lease(read('short2-lease'))
+    lease(read('short1-lease'), 'short1')
+    lease(read('short2-lease'), 'short2')
     retrieval('short1', 'short2', cases[:9])
-    lease(read('long1-lease'))
+    lease(read('long1-lease'), 'long1')
     retrieval('long1', 'long1', cases[9:])
-    lease(read('matrix1-lease'))
+    lease(read('matrix1-lease'), 'matrix1')
     parent = http('matrix1-parent', BASE, full=True)
     candidate = http('matrix1-candidate', CANDIDATE, full=True)
     gains = comparison(parent, candidate, LENGTHS)

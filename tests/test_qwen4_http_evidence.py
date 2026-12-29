@@ -11,20 +11,35 @@ CHECK = runpy.run_path(str(Path(__file__).resolve().parents[1] /
 
 class HttpEvidence(unittest.TestCase):
     def test_incomplete_lease(self):
-        n = dict(status='OK', shutdown=dict(status='OK'), worker_returncode=0,
-                 worker_reaped=True, queries=7, completed_queries=7)
+        base = '$ENGINE/.q4t-work/q4-35b-perf-20261229'
+
+        def command(tag, *driver):
+            home = f'{base}/hc-qa/.q4t-work/{tag}/isolated-home'
+            return ['env', f'HOME={home}', f'XDG_CACHE_HOME={home}/.cache',
+                    f'XDG_STATE_HOME={home}/.local/state', 'python3', '-IB',
+                    f'{base}/{driver[0]}', *driver[1:], '--port', '12345']
+
+        shutdown = dict(status='OK', operation='shutdown', worker_lifetime='lease',
+                        worker_pid=4321, api_calls=['shutdown'])
+        n = dict(status='OK', shutdown=shutdown, worker_returncode=0,
+                 worker_pid=4321, worker_reaped=True, queries=7, completed_queries=7)
         record = dict(status='COMPLETED', compute_backend='nvml', performance_acceptance=False,
-                      child_returncode=0, retained_samples=7, nvml_session=n)
-        CHECK['lease'](record)
+                      child_returncode=0, retained_samples=7, nvml_session=n,
+                      nvml_worker_lifetime='lease', command=command('numeric1', 'verify-numeric.py'))
+        CHECK['lease'](record, 'numeric1')
+        with self.assertRaises(ValueError):
+            CHECK['lease'](record, 'pilot1')
+        with self.assertRaises(ValueError):
+            CHECK['lease'](dict(record, command=command('numeric1', 'paired.py', 'long')), 'numeric1')
         failed = dict(record, status='COMMAND_FAILED', child_returncode=1)
         with self.assertRaises(ValueError):
-            CHECK['lease'](failed)
-        CHECK['lease'](failed, postprocess_failure=True)
-        with self.assertRaises(ValueError):
-            CHECK['lease'](record, postprocess_failure=True)
-        for k, v in [('worker_reaped', False), ('queries', 6), ('shutdown', dict(status='failed'))]:
+            CHECK['lease'](failed, 'numeric1')
+        CHECK['lease'](dict(failed, command=command('short1', 'paired.py', 'small')), 'short1')
+        for k, v in [('worker_reaped', False), ('queries', 6), ('worker_pid', 4320),
+                     ('shutdown', dict(shutdown, status='failed')),
+                     ('shutdown', dict(shutdown, operation='query'))]:
             with self.subTest(k=k), self.assertRaises(ValueError):
-                CHECK['lease'](dict(record, nvml_session=dict(n, **{k: v})))
+                CHECK['lease'](dict(record, nvml_session=dict(n, **{k: v})), 'numeric1')
 
     def test_length_timing_and_equality(self):
         x = dict(length=1024, actual_input=1006, finish=['length'], actual_output=256,
