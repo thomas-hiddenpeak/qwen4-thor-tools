@@ -49,7 +49,8 @@ class Workspace(unittest.TestCase):
             return workspace.compose(self.engine, head, ROOT, self.ref, self.members)
 
     def test_qualification_preserves_original_and_comparison(self):
-        self.assertEqual(len(self.members), 7279)
+        self.assertEqual(len(self.members), 7280)
+        self.assertIn('docs/evidence/qwen4-35b-perf-20261229/verify.py', self.members)
         self.assertIn('docs/evidence/qwen4-35b-20261229/verify.py', self.members)
         self.assertIn('docs/evidence/nvfp4-managed-20261229/verify.py', self.members)
         self.assertIn('docs/evidence/nvfp4-device-20261229/verify.py', self.members)
