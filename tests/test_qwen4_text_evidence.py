@@ -136,3 +136,11 @@ class RecordedResults(unittest.TestCase):
                      dict(control, response=original["response"])):
             with self.assertRaises(ValueError):
                 VERIFY["tool_round"]([call, original, item], failed=False)
+
+    def test_unrelated_locally_passing_captures_do_not_pair(self):
+        report = dict(head_l2=.001, layers=[dict(local_l2=.0002) for _ in range(40)])
+        boundaries = dict(head_l2=[.001, .001], layers=[layer(i) for i in range(40)])
+        VERIFY["same_capture"](report, boundaries)
+        boundaries["layers"][32]["trunk"]["prefill"] = .0003
+        with self.assertRaisesRegex(ValueError, "different captures"):
+            VERIFY["same_capture"](report, boundaries)

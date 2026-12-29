@@ -231,6 +231,13 @@ def ordered_identity(obs, old, *, retry):
     memory(obs)
 
 
+def same_capture(ref, boundaries):
+    require(ref["head_l2"] == boundaries["head_l2"][0] and
+            [x["local_l2"] for x in ref["layers"]] ==
+            [x["trunk"]["prefill"] for x in boundaries["layers"]],
+            "different captures")
+
+
 def verify_ordered(old):
     lease(load("dense-only-lease.json"), ["order1"], failed=True)
     lease(load("ordered-pilot-lease.json"), ["order2"])
@@ -250,7 +257,7 @@ def verify_ordered(old):
     boundaries = load("ordered-boundaries.json")
     unconditional(ref, historical=False)
     local(boundaries, historical=False)
-    require(ref["head_l2"] == boundaries["head_l2"][0], "different captures")
+    same_capture(ref, boundaries)
     names = {"ids.txt", "logits.bf16", "decode.bf16", "full.bf16", "replay.bf16"}
     names.update(f"layer-{i}.bf16" for i in range(40))
     require(set(obs["captures"]) == names and len(obs["direct_layers"]) == 40 and
