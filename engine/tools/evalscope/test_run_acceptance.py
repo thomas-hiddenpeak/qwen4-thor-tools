@@ -44,6 +44,9 @@ class RunnerContractTest(unittest.TestCase):
         self.quality = False
         self.cleanup_error = False
         self.response_id = "chatcmpl-synthetic"
+        self.reply_model = None
+        self.sent_model = None
+        self.usage_model = None
 
     def tearDown(self):
         self.temp.cleanup()
@@ -101,9 +104,14 @@ class RunnerContractTest(unittest.TestCase):
             for i in range(number):
                 prompt = json.loads(inputs[i])['prompt']
                 length = int(prompt.split('-')[-1])
-                messages = [{'id': self.response_id, 'choices': [{'delta': {'content': 'ok'},
+                messages = [{'id': self.response_id, 'model': self.reply_model or arg('--model'),
+                             'choices': [{'delta': {'content': 'ok'},
                                            'finish_reason': 'stop' if self.quality else 'length'}]}]
-                request = {'prompt': prompt, 'stream': '--stream' in command, 'max_tokens': tokens}
+                if self.usage_model is not None:
+                    messages.append(dict(id=self.response_id, model=self.usage_model,
+                                         choices=[], usage={'completion_tokens': tokens}))
+                request = {'model': self.sent_model or arg('--model'),
+                           'prompt': prompt, 'stream': '--stream' in command, 'max_tokens': tokens}
                 encoded = base64.b64encode(pickle.dumps(messages)).decode()
                 db.execute('insert into result values (?,?,?,?,?,?,?,?,?)',
                            (self.http_success, length, (2 if self.quality else tokens) + self.output_delta,
@@ -127,9 +135,60 @@ class RunnerContractTest(unittest.TestCase):
     def read(self, relative):
         return json.loads((self.out / relative).read_text())
 
+    def qwen4_model(self):
+        model = self.root / 'model'
+        tokenizer = model / 'tokenizer-compat'
+        tokenizer.mkdir(parents=True)
+        (tokenizer / 'tokenizer.json').write_text('{}')
+        return model, tokenizer
+
+    def test_qwen4_profile_keeps_root_and_selects_client_tokenizer(self):
+        model, tokenizer = self.qwen4_model()
+        self.invoke('--qwen4-35b', '--perf-lengths', '1024', '--perf-repeats', '1')
+        server = self.read('server-command.json')['argv']
+        self.assertEqual(server[server.index('--model-dir') + 1], str(model))
+        self.assertIn('--no-mtp', server)
+        cmd, = self.clients
+        self.assertEqual(cmd[cmd.index('--model') + 1], 'qwen4-35b-a3b')
+        self.assertEqual(cmd[cmd.index('--tokenizer-path') + 1], str(tokenizer))
+
+    def test_qwen4_mismatched_request(self):
+        self.qwen4_model()
+        self.sent_model = 'qwen3.8-flash-next'
+        with self.assertRaisesRegex(RuntimeError, 'unexpected model'):
+            self.invoke('--qwen4-35b')
+        self.assertFalse(self.read('exit.json')['http_output_checks_passed'])
+
+    def test_qwen4_mismatched_response(self):
+        self.qwen4_model()
+        self.reply_model = 'qwen3.8-flash-next'
+        with self.assertRaisesRegex(RuntimeError, 'unexpected model'):
+            self.invoke('--qwen4-35b')
+        self.assertFalse(self.read('exit.json')['http_output_checks_passed'])
+
+    def test_qwen4_mismatched_usage_only_frame(self):
+        self.qwen4_model()
+        self.usage_model = 'qwen3.8-flash-next'
+        with self.assertRaisesRegex(RuntimeError, 'unexpected model'):
+            self.invoke('--qwen4-35b')
+        self.assertFalse(self.read('exit.json')['http_output_checks_passed'])
+
+    def test_qwen4_bad_profile_fails_before_start(self):
+        with self.assertRaises(SystemExit):
+            self.invoke('--qwen4-35b')
+        self.qwen4_model()
+        for extra in (['--mtp-default'], ['--mtp'], ['--moe-resident-slots', '8'],
+                      ['--moe-trace-dir', 'trace', '--moe-trace-workload', 'workload']):
+            with self.assertRaises(SystemExit):
+                self.invoke('--qwen4-35b', *extra)
+        self.assertEqual(self.servers, [])
+
     def test_default_five_tiers_keep_batched_three(self):
         self.invoke()
         self.assertEqual(len(self.clients), 5)
+        for cmd in self.clients:
+            self.assertEqual(cmd[cmd.index('--model') + 1], 'qwen3.8-flash-next')
+            self.assertEqual(cmd[cmd.index('--tokenizer-path') + 1], str(self.root / 'model'))
         self.assertEqual([int(c[c.index('--number') + 1]) for c in self.clients], [3] * 5)
         plan = self.read('performance-plan.json')
         self.assertEqual(plan['lengths'], runner.LENGTHS)

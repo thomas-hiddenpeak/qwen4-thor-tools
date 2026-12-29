@@ -72,6 +72,11 @@ python3 -IB tools/qwen4_text_reference.py "$MODEL" --capture "$CAPTURE" --next
 并用项目版本和合成对照检查工具回填结果。两条数值命令均未修改。
 NVIDIA 权重载荷不同，不能互认这些结果。
 
+在配套工作区通过 `tools/evalscope/run_acceptance.py` 运行单流 HTTP 矩阵时，
+加 `--qwen4-35b` 并将权重根目录传给 `--model-dir`。客户端使用本地
+`tokenizer-compat` 目录，检查请求和响应中的 `qwen4-35b-a3b` 服务名。
+保持 MTP 关闭、专家驻留。对照使用同一模型生成的参考，默认配置和现有 Flash 参考不变。
+
 ### 核对 Flash NVFP4 兼容性
 
 在[引擎 #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719) 的配套工作区运行
