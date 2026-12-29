@@ -1,5 +1,6 @@
-"""Replay bounded Thor text observations. Unconditional logit drift stays open."""
+"""Verify historical failures separately from the ordered Thor candidate."""
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -24,7 +25,7 @@ def metric(x, limit):
             "invalid or excessive relative L2")
 
 
-def local(data):
+def local(data, *, historical=True):
     require(data["ids"] == IDS and data["greedy"] == [11751, 13], "prompt or tokens")
     require(len(data["head_l2"]) == 2 and len(data["layers"]) == 40, "coverage")
     for v in data["head_l2"]:
@@ -37,7 +38,7 @@ def local(data):
         for k in keys:
             for phase in ("prefill", "decode"):
                 metric(row[k][phase], .05 if k == "trunk" else .01)
-        if i != 15:
+        if not historical or i != 15:
             require(row["rounding"] == [], "unexpected routing difference")
         else:
             diff, = row["rounding"]
@@ -48,7 +49,7 @@ def local(data):
                     "router boundary")
 
 
-def unconditional(data):
+def unconditional(data, *, historical=True):
     require(data["ids"] == IDS and data["first"] == data["native_first"] == 11751
             and data["second"] == data["native_second"] == 13, "greedy reference")
     require([v["layer"] for v in data["layers"]] == list(range(40)), "layer count")
@@ -57,8 +58,9 @@ def unconditional(data):
         metric(v["chain_l2"], math.inf)
     metric(data["head_l2"], .01)
     for field in ("logits_l2", "decode_l2"):
-        metric(data[field], math.inf)
-        require(data[field] > .15, "lost original failed comparison")
+        metric(data[field], math.inf if historical else .15)
+        if historical:
+            require(data[field] > .15, "lost original failed comparison")
 
 
 def response(request, body, index):
@@ -77,6 +79,10 @@ def response(request, body, index):
                 usage["prompt_tokens"] + usage["completion_tokens"] ==
                 usage["total_tokens"] and usage["completion_tokens"] > 0, "JSON")
         return
+    require(stream(body)[0] == "北京", "SSE content")
+
+
+def stream(body):
     events = [s for s in body.splitlines() if s]
     require(all(s.startswith("data: ") for s in events) and
             events[-1] == "data: [DONE]" and events.count("data: [DONE]") == 1, "SSE")
@@ -84,9 +90,9 @@ def response(request, body, index):
     require(len({r["id"] for r in rows}) == 1 and
             all(r["model"] == MODEL and len(r["choices"]) == 1 for r in rows), "SSE identity")
     choices = [r["choices"][0] for r in rows]
-    require("".join(c["delta"].get("content") or "" for c in choices) == "北京" and
-            [c["finish_reason"] for c in choices if c["finish_reason"]] == ["stop"]
-            and choices[-1]["finish_reason"] == "stop", "SSE content or end")
+    require([c["finish_reason"] for c in choices if c["finish_reason"]] == ["stop"]
+            and choices[-1]["finish_reason"] == "stop", "SSE end")
+    return "".join(c["delta"].get("content") or "" for c in choices), len(rows)
 
 
 def memory(obs):
@@ -141,6 +147,143 @@ def identities(obs):
             "capture digests")
 
 
+def execution(obs, *, ordered=False):
+    prefix = "ordered_projection=pass cases=3\n" if ordered else ""
+    require([m["id"] for m in obs["models"]["data"]] == [MODEL], "model")
+    require(obs["direct"] == obs["flash"] == " Paris." and obs["server_exit"] == 0
+            and obs["replay"].strip() == prefix +
+            "layers=40 slots=2 first=11751 second=13 decode_equal=1" and
+            obs["captures"]["decode.bf16"] == obs["captures"]["replay.bf16"]
+            and obs["captures"]["layer-39.bf16"] == obs["captures"]["full.bf16"]
+            and all(obs["captures"][f"layer-{i}.bf16"] == obs["direct_layers"][i]
+                    for i in range(40)), "direct or slot replay")
+    require(len(obs["requests"]) == len(obs["responses"]) == 3, "Chat count")
+    for i in range(3):
+        response(obs["requests"][i], obs["responses"][i], i)
+
+
+def tool_round(calls, *, failed):
+    expected = (["The exact version string from the tool is:\n\n**v0.1.0**"]
+                if failed else ["v0.1.0", "v7.8.9"])
+    require(len(calls) == 1 + len(expected), "tool round count")
+    first, *results = calls
+    req = first["request"]
+    tool, = req["tools"]
+    user, = req["messages"]
+    require(req["model"] == MODEL and req["stream"] is False and
+            req["enable_thinking"] is False and req["temperature"] == 0 and
+            req["parallel_tool_calls"] is False and tool["type"] == "function" and
+            tool["function"]["name"] == "read_release" and
+            tool["function"]["strict"] is True and
+            req["tool_choice"] == dict(type="function", function=dict(name="read_release"))
+            and user["role"] == "user", "named tool")
+    for call in calls:
+        require(call["http_status"] == 200 and call["reasoning_chars"] == 0 and
+                hashlib.sha256(call["response"].encode()).hexdigest() ==
+                call["response_sha256"], "tool response digest")
+    body = json.loads(first["response"])
+    choice, = body["choices"]
+    msg = first["message"]
+    action, = msg["tool_calls"]
+    require(body["model"] == MODEL and msg == choice["message"] and
+            first["finish_reason"] == choice["finish_reason"] == "tool_calls" and
+            action["type"] == "function" and action["id"] and
+            action["function"]["name"] == "read_release" and
+            json.loads(action["function"]["arguments"]) == {"project": "q4t"},
+            "tool arguments")
+    for i, (record, want) in enumerate(zip(results, expected)):
+        version = "v7.8.9" if i else "v0.1.0"
+        result = dict(role="tool", tool_call_id=action["id"],
+                      content=json.dumps(dict(version=version)))
+        require(record["request"] == dict(req, messages=[user, msg, result],
+                                           tool_choice="none", stream=True), "tool return")
+        text, count = stream(record["response"])
+        require(text == record["message"]["content"] == want and
+                record["finish_reason"] == "stop" and record["done"] == 1 and
+                record["events"] == count, "tool answer")
+
+
+def ordered_identity(obs, old, *, retry):
+    driver, source, engine = (
+        ("tool-return.py", "00dba9eac327baa02d36509fd2cdfc00857c3bc0",
+         "f15cfd03d6de2aa2416a711daa06ae34e90e1628568fc861706c754ee712b589")
+        if retry else
+        ("ordered.py", "698ef3bad3f137b5070e548aef777d011fe8ded7",
+         "3645ddfb951152b87a47643a3c383e430b4527e33440e5058a77b532cc9399b3"))
+    require(obs["source"] == source and all(obs[k] == old[k] for k in
+            ("model", "revision", "nvidia_metadata_only", "shards")) and
+            obs["pinned_tools"] == "99ef3c296bd7eaa4c0bf9dca8fe403ccb7a818d2" and
+            obs["version_file"] == dict(name="README.md", sha256=
+                "e9de921b0fca2685944542d68f82d61e61086a5379c516f8e3cafe8892fcd881"),
+            "ordered source")
+    ref = "qwen4_text_reference.py"
+    assets = dict(q4t=engine, q4t_text_capture=
+                  "d30fd3af7bd204b18ec962ac02cc9b220e362ee616fb4d79ac0650dd368c6426")
+    assets[ref] = old["assets"]["replay1"][ref]
+    assets[driver] = ("7c1344501c5f54befd89e7d218d04483929a9cadf07ca03b6c7921d159f8bfbb"
+                      if retry else
+                      "f002211a46310a299a879929243b8e2a6c168d588550b1b07f43b7cb170a6c60")
+    if not retry:
+        assets["qwen4_text_boundaries.py"] = old["offline_reference"]
+    require(obs["assets"] == assets, "ordered binaries and reference")
+    require(obs["server_exit"] == 0 and [m["id"] for m in obs["models"]["data"]] == [MODEL],
+            "Chat server")
+    memory(obs)
+
+
+def same_capture(ref, boundaries):
+    require(ref["head_l2"] == boundaries["head_l2"][0] and
+            [x["local_l2"] for x in ref["layers"]] ==
+            [x["trunk"]["prefill"] for x in boundaries["layers"]],
+            "different captures")
+
+
+def verify_ordered(old):
+    lease(load("dense-only-lease.json"), ["order1"], failed=True)
+    lease(load("ordered-pilot-lease.json"), ["order2"])
+    lease(load("ordered-lease.json"), ["ordered1"], failed=True)
+    lease(load("tool-return-lease.json"), ["tool-return1"])
+    pilot = load("dense-only.json")
+    metric(pilot["logits_l2"], .15)
+    metric(pilot["decode_l2"], math.inf)
+    require(pilot["decode_l2"] > .15, "lost projection-only failure")
+    obs = load("ordered.json")
+    retry = load("tool-return.json")
+    ordered_identity(obs, old, retry=False)
+    ordered_identity(retry, old, retry=True)
+    require(obs["failed_checks"] == ["tool_result_exact_text"] and
+            obs["unconditional_passed"] is True, "mistaken stage result")
+    ref = load("ordered-ref.json")
+    boundaries = load("ordered-boundaries.json")
+    unconditional(ref, historical=False)
+    local(boundaries, historical=False)
+    same_capture(ref, boundaries)
+    names = {"ids.txt", "logits.bf16", "decode.bf16", "full.bf16", "replay.bf16"}
+    names.update(f"layer-{i}.bf16" for i in range(40))
+    require(set(obs["captures"]) == names and len(obs["direct_layers"]) == 40 and
+            all(re.fullmatch("[a-f0-9]{64}", v) for v in obs["captures"].values()),
+            "ordered capture digests")
+    execution(obs, ordered=True)
+    prior = load("protocol.json")["calls"]
+    require(len(obs["calls"]) == 5 and obs["calls"][3]["request"] ==
+            retry["calls"][0]["request"] == prior[3]["request"], "tool request drift")
+    for i, call in enumerate(obs["calls"][:3]):
+        require(call["request"] == prior[i]["request"] and call["http_status"] == 200
+                and call["finish_reason"] == "stop" and call["message"]["content"] == "42"
+                and (call["reasoning_chars"] > 0 if i else call["reasoning_chars"] == 0)
+                and re.fullmatch("[a-f0-9]{64}", call["response_sha256"]), "thinking")
+    require(obs["calls"][0]["usage"]["q4t_thinking_budget"] ==
+            dict(limit=0, consumed=0, forced_closure_tokens=1) and
+            obs["calls"][2]["done"] == 1 and obs["calls"][2]["events"] > 0, "budget")
+    tool_round(obs["calls"][3:], failed=True)
+    tool_round(retry["calls"], failed=False)
+    for name, count in (("ordered", 60), ("tool-return", 61)):
+        log = (HERE / f"{name}-cpu.txt").read_text().splitlines()
+        require(log[-1] == f"{count} tests, {count} passed, 0 failed, 0 skipped" and
+                len(set(log[:-1])) == count and
+                all(line.startswith("[PASS] ") for line in log[:-1]), "ordered CPU")
+
+
 def verify():
     for args in (["l2a", "capture", "direct", "chat", "flash"],
                  ["diag_tc", "tc"], ["breakdown", "direct"],
@@ -158,17 +301,7 @@ def verify():
              for _, v in sorted(obs["rebuilt_nvidia"].items())] == [True, False, False, False],
             "different payloads")
     identities(obs)
-    require([m["id"] for m in obs["models"]["data"]] == [MODEL], "model")
-    require(obs["direct"] == obs["flash"] == " Paris." and obs["server_exit"] == 0
-            and obs["replay"].strip() ==
-            "layers=40 slots=2 first=11751 second=13 decode_equal=1" and
-            obs["captures"]["decode.bf16"] == obs["captures"]["replay.bf16"]
-            and obs["captures"]["layer-39.bf16"] == obs["captures"]["full.bf16"]
-            and all(obs["captures"][f"layer-{i}.bf16"] == obs["direct_layers"][i]
-                    for i in range(40)), "direct or slot replay")
-    require(len(obs["requests"]) == len(obs["responses"]) == 3, "Chat count")
-    for i in range(3):
-        response(obs["requests"][i], obs["responses"][i], i)
+    execution(obs)
     memory(obs)
     local(load("boundaries.json"))
     for key in ("initial", "rounded", "double", "cuda_dense"):
@@ -191,7 +324,8 @@ def verify():
     errors = (HERE / "negative.txt").read_text().splitlines()
     require(len(errors) == 12 and len({s.split()[0] for s in errors}) == 12 and
             all(" 1 text plan: " in s for s in errors), "negative contracts")
-    print("Verified bounded Qwen4-35B observations. Unconditional logits gate FAILED.")
+    verify_ordered(obs)
+    print("Verified original failures and bounded two-step Qwen4-35B pass.")
 
 
 if __name__ == "__main__":

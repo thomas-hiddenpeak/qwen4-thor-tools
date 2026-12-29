@@ -1,5 +1,7 @@
 """Exercise the recorded-result verifier without importing numerical tools."""
 
+import hashlib
+import json
 from pathlib import Path
 import runpy
 import unittest
@@ -78,3 +80,67 @@ class RecordedResults(unittest.TestCase):
             VERIFY["unconditional"](dict(row, decode_l2=0.))
         with self.assertRaises(ValueError):
             VERIFY["unconditional"](dict(row, logits_l2=float("nan")))
+
+    def test_ordered_requires_both_steps_and_all_layers(self):
+        row = dict(ids=VERIFY["IDS"], layers=[dict(layer=i, local_l2=.01, chain_l2=.09)
+                                             for i in range(40)], head_l2=.001,
+                   first=11751, native_first=11751, second=13, native_second=13,
+                   logits_l2=.15, decode_l2=.15)
+        VERIFY["unconditional"](row, historical=False)
+        for key, value in (("logits_l2", .15001), ("decode_l2", .15001),
+                           ("logits_l2", float("inf")), ("decode_l2", float("nan")),
+                           ("native_second", 19), ("layers", row["layers"][:-1])):
+            with self.assertRaises(ValueError):
+                VERIFY["unconditional"]({**row, key: value}, historical=False)
+        layers = [layer(i) for i in range(40)]
+        data = dict(ids=VERIFY["IDS"], head_l2=[.001, .001], greedy=[11751, 13],
+                    layers=layers)
+        with self.assertRaises(ValueError):
+            VERIFY["local"](data, historical=False)
+        layers[15]["rounding"].clear()
+        VERIFY["local"](data, historical=False)
+        with self.assertRaises(ValueError):
+            VERIFY["local"](data)
+
+    def test_tool_output_must_be_bound_to_call_and_result(self):
+        msg = dict(role="assistant", content=None, tool_calls=[
+            dict(id="A", type="function", function=dict(name="read_release",
+                 arguments='{"project":"q4t"}'))])
+        user = dict(role="user", content="Read version")
+        req = dict(model=VERIFY["MODEL"], stream=False, enable_thinking=False,
+                   temperature=0, parallel_tool_calls=False, messages=[user],
+                   tools=[dict(type="function", function=dict(name="read_release", strict=True))],
+                   tool_choice=dict(type="function", function=dict(name="read_release")))
+
+        def record(req, message, stop, body, **extra):
+            return dict(request=req, http_status=200, message=message, finish_reason=stop,
+                        reasoning_chars=0, response=body, **extra,
+                        response_sha256=hashlib.sha256(body.encode()).hexdigest())
+
+        def reply(version, answer, call_id="A"):
+            result = dict(role="tool", tool_call_id=call_id,
+                          content=json.dumps(dict(version=version)))
+            request = dict(req, stream=True, messages=[user, msg, result], tool_choice="none")
+            item = dict(delta=dict(content=answer), finish_reason="stop")
+            chunk = dict(model=VERIFY["MODEL"], id="1", choices=[item])
+            return record(request, item["delta"], "stop",
+                          f"data: {json.dumps(chunk)}\n\ndata: [DONE]\n\n", done=1, events=1)
+
+        body = dict(model=VERIFY["MODEL"], choices=[dict(message=msg, finish_reason="tool_calls")])
+        call = record(req, msg, "tool_calls", json.dumps(body))
+        original = reply("v0.1.0", "v0.1.0")
+        control = reply("v7.8.9", "v7.8.9")
+        VERIFY["tool_round"]([call, original, control], failed=False)
+        for item in (reply("v7.8.9", "v0.1.0"), reply("v7.8.9", "v7.8.9", "B"),
+                     reply("v0.1.0", "v7.8.9"), reply("v7.8.9", "**v7.8.9**"),
+                     dict(control, response=original["response"])):
+            with self.assertRaises(ValueError):
+                VERIFY["tool_round"]([call, original, item], failed=False)
+
+    def test_unrelated_locally_passing_captures_do_not_pair(self):
+        report = dict(head_l2=.001, layers=[dict(local_l2=.0002) for _ in range(40)])
+        boundaries = dict(head_l2=[.001, .001], layers=[layer(i) for i in range(40)])
+        VERIFY["same_capture"](report, boundaries)
+        boundaries["layers"][32]["trunk"]["prefill"] = .0003
+        with self.assertRaisesRegex(ValueError, "different captures"):
+            VERIFY["same_capture"](report, boundaries)
