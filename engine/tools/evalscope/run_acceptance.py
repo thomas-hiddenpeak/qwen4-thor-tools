@@ -253,7 +253,8 @@ def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
             wire_request = json.loads(row[6])
             if model_id == QWEN4 and (
                     wire_request.get('model') != model_id or not choices or
-                    any(m.get('model') != model_id for m in messages if m.get('choices'))):
+                    any(m.get('model') != model_id for m in messages
+                        if m.get('choices') or 'id' in m)):
                 raise RuntimeError(f'{label}: unexpected model in Qwen4 request or response')
             prompt = wire_request['prompt']
             timing = request_timing(row[7], row[8], before, after)
@@ -378,6 +379,8 @@ def main():
     tokenizer = model
     model_id = FLASH
     if args.qwen4_35b:
+        if args.moe_trace_dir or args.moe_trace_workload:
+            parser.error('--qwen4-35b does not support MoE trace collection')
         if args.mtp or args.mtp_default or args.mtp_subset_head or args.moe_resident_slots:
             parser.error('--qwen4-35b requires resident experts and non-speculative decoding')
         tokenizer = model / 'tokenizer-compat'
