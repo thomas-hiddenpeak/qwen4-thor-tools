@@ -140,7 +140,27 @@ def http(name, binary, *, quality=False, full=False):
                 and plan['full_five_tier_requested'] is full
                 and status['completed'] == len(tiers), 'performance plan')
         performance(rows, tiers, repeats)
+    cache_paths(rows, quality=quality)
     return rows
+
+
+def cache_paths(rows, *, quality):
+    """Distinguish a full prefill from a one-token tail after a restore."""
+    seen = set()
+    for row in rows:
+        tier = row['length']
+        boundary = row['actual_input'] - 1
+        if tier == 1024:
+            expected = []
+        elif quality or tier not in seen:
+            expected = [('restore', 0, 'session'), ('save', boundary, 'shared')]
+        else:
+            expected = [('restore', boundary, 'shared')]
+        events = row['cache']
+        require([(x['event'], x['prefix'], x['source']) for x in events] == expected
+                and all(x['layout'] == 'target' and x['error'] == 'none'
+                        and 0 <= x['ms'] < math.inf for x in events), 'prefix cache path')
+        seen.add(tier)
 
 
 def performance(rows, tiers, repeats):

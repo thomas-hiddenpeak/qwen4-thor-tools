@@ -41,6 +41,21 @@ class HttpEvidence(unittest.TestCase):
             with self.subTest(k=k), self.assertRaises(ValueError):
                 CHECK['lease'](dict(record, nvml_session=dict(n, **{k: v})), 'numeric1')
 
+    def test_cached_tail_is_not_a_full_prefill(self):
+        miss = dict(event='restore', prefix=0, source='session', layout='target',
+                    error='none', ms=.03)
+        hit = dict(miss, prefix=4074, source='shared')
+        cold = dict(length=4096, actual_input=4075, cache=[miss, dict(hit, event='save')])
+        warm = dict(cold, cache=[hit])
+        CHECK['cache_paths']([cold, warm, warm], quality=False)
+        CHECK['cache_paths']([cold, cold], quality=True)
+        for wrong in (cold, dict(cold, cache=[]), dict(cold, cache=[dict(hit, prefix=4073)]),
+                      dict(cold, cache=[dict(hit, error='read_failed')])):
+            with self.assertRaises(ValueError):
+                CHECK['cache_paths']([cold, wrong], quality=False)
+        with self.assertRaises(ValueError):
+            CHECK['cache_paths']([cold, warm], quality=True)
+
     def test_length_timing_and_equality(self):
         x = dict(length=1024, actual_input=1006, finish=['length'], actual_output=256,
                  requested_max_tokens=256, decode_tps=12.75, latency=21, ttft=1,
