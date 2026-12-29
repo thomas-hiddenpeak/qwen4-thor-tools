@@ -88,8 +88,11 @@ The first command checks each layer, routing and decoded state against known
 inputs. The second propagates a separate CPU trajectory with W4A4 experts.
 Both cover short text only. On the first Thor candidate the greedy tokens
 matched, but the unconditional logit errors exceeded 15% and the second
-command exited nonzero. Preserve that failure separately from the local
-checks. Do not transfer these results to NVIDIA's different payload.
+command exited nonzero. The ordered FP32 candidate must pass the original
+15% limit separately on both steps. The paired verifier retains the earlier
+failures, checks the new trace and verifies the tool response against both
+the project version and a synthetic control. The numerical commands are
+unchanged. Do not transfer these results to NVIDIA's different payload.
 
 ### Verify Flash NVFP4 compatibility
 
