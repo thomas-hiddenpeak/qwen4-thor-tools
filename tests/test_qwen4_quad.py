@@ -3,6 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 import runpy
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 V = runpy.run_path(str(ROOT / 'engine/docs/evidence/qwen4-35b-quad-20261230/verify.py'))
@@ -33,6 +34,37 @@ def rows(first):
 
 
 class PrefillChecks(unittest.TestCase):
+    def natural_reports(self):
+        rows = [dict(entry='prompt', input_sha256=f'{i:064x}',
+                     q4t=dict(output_sha256='f' * 64)) for i in range(15)]
+        server = dict(quota=dict(peak_bytes=100))
+        return [dict(rows=deepcopy(rows), server=deepcopy(server),
+                     q4t={n: dict(first_s=t, elapsed_s=t + 10)
+                          for n in ('1024', '4096', '16384')}) for t in (2., 1.8)]
+
+    def test_natural_parent_gain_does_not_imply_reference_parity(self):
+        before, after = self.natural_reports()
+        with patch.object(V['PARENT'], 'reference_report', return_value=True) as parent, \
+                patch.object(V['RUN'], 'reference_report', return_value=False) as current:
+            self.assertIs(V['natural'](before, after), False)
+            parent.assert_called_once_with(before)
+            current.assert_called_once_with(after)
+            after['rows'][3]['q4t']['output_sha256'] = 'c' * 64
+            with self.assertRaisesRegex(ValueError, 'natural response identity'):
+                V['natural'](before, after)
+
+    def test_natural_requires_two_improvements_at_every_length(self):
+        before, after = self.natural_reports()
+        with patch.object(V['PARENT'], 'reference_report', return_value=False), \
+                patch.object(V['RUN'], 'reference_report', return_value=True):
+            self.assertIs(V['natural'](before, after), True)
+            for n in before['q4t']:
+                for key in ('first_s', 'elapsed_s'):
+                    invalid = deepcopy(after)
+                    invalid['q4t'][n][key] = before['q4t'][n][key]
+                    with self.assertRaisesRegex(ValueError, 'natural prefill or end-to-end'):
+                        V['natural'](before, invalid)
+
     def test_pilot_decisions_and_identity(self):
         before, look, quad = (rows(x)[:3] for x in (2, 1.99, 1.8))
         V['pilot']('look', before, look)
