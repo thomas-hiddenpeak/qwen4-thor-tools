@@ -133,6 +133,13 @@ In the paired engine workspace, use
 [the ordered candidate](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1732)
 offline. The five-tier decision and reference speed comparison are separate.
 
+For the subsequent hyperconnection and single-row projection changes,
+use `python3 -IB docs/evidence/qwen4-35b-hc-20261230/verify.py` in the
+corresponding paired workspace. It checks both pilots, the numerical
+captures, the per-tier comparison and the output hashes for the original
+15 natural prompts. It also distinguishes the previous 61 host checks
+from three skipped Flash file checks.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),
