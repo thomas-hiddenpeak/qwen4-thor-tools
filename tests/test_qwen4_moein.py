@@ -111,6 +111,20 @@ class MoeInputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'first request'):
             V['compare'](a, b)
 
+    def test_report_stop_before_opening_absent_natural_evidence(self):
+        a, b = series(1, 10), series(.9, 9.4)
+        b[12] = series(1.7, 9.4)[12]
+        steps = []
+        with patch.dict(V['verify'].__globals__,
+                        pilot=lambda: steps.append('pilot'),
+                        contracts=lambda: steps.append('contracts'),
+                        validation=lambda: V['compare'](a, b)), \
+                patch.object(V['RUN'], 'read', side_effect=FileNotFoundError), \
+                patch('builtins.print'):
+            with self.assertRaisesRegex(ValueError, 'first request'):
+                V['verify']()
+            self.assertEqual(steps, ['pilot', 'contracts'])
+
     def test_median_and_identities_cannot_drift(self):
         a, b = series(1, 10), series(.99, 9.4)
         for i, update in ((5, dict(output_sha256='7' * 64)), (7, dict(cache=[])),

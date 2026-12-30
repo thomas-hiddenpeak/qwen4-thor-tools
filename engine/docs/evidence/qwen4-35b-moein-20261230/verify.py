@@ -198,6 +198,11 @@ def capabilities(records, logs):
 
 
 def verify():
+    # A failed five-tier decision ends the study before natural requests
+    # exist. Report that decision before loading any later-stage evidence.
+    print('Two-tier HTTP pilot', pilot())
+    contracts()
+    print('Five-tier comparison with the joint build', validation())
     records = {'pilot': RUN.read('pilot-moein')['lease']}
     for tag in ('numeric-moein', 'validation', 'natural'):
         records[tag] = RUN.read(tag + '-lease')
@@ -206,9 +211,6 @@ def verify():
             for tag in ('pilot-moein', 'small', 'long', 'performance')}
     logs['natural'] = RUN.read('natural')['server']['server_log']
     capabilities(RUN.read('capabilities'), logs)
-    print('Two-tier HTTP pilot', pilot())
-    contracts()
-    print('Five-tier comparison with the joint build', validation())
     lease('natural')
     first, matched = natural(PARENT.read('natural'), RUN.read('natural'))
     print('Natural first-token changes in ms for separate review', first)

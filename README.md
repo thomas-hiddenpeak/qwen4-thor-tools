@@ -206,7 +206,8 @@ paired workspace. Compare with the joint build above. The single-token
 study requires at least 2% faster median decode at each length, shorter
 first and median end-to-end times and all 24 projection checks. Review
 the reported first-token changes separately, including prefix hits.
-Reference ratios use vLLM with speculation disabled.
+The external comparison reports whether each metric matches or beats
+vLLM with speculation disabled.
 
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
