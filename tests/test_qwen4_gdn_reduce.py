@@ -54,6 +54,18 @@ class OrdinaryPrefill(unittest.TestCase):
             self.assertEqual(delta, (2000, -1000, -1500))
             self.assertFalse(V['first_guard'](1 - 13. / 12., 45056))
 
+    def test_response_identity_and_finite_cache_time(self):
+        def row(reply, ms=1.25):
+            return dict(ttft=1., response_id=reply, cache=[dict(ms=ms)])
+        previous = set()
+        V['responses']([row('a')], [row('b')], previous, 1)
+        for collision in ('a', 'b', 'c'):
+            with self.assertRaisesRegex(ValueError, 'reused response'):
+                V['responses']([row('c')], [row(collision)], previous, 1)
+        for invalid in (True, False, float('nan'), float('inf'), -1, 1000):
+            with self.assertRaises(ValueError):
+                V['responses']([row('c')], [row('d', invalid)], previous, 1)
+
 
 if __name__ == '__main__':
     unittest.main()

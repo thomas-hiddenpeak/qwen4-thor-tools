@@ -4,10 +4,11 @@ import importlib.util
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-HISTORY = HERE.parent / 'qwen4-35b-ordered-stages-20261231/verify.py'
-_spec = importlib.util.spec_from_file_location('prior_stages', HISTORY)
-CHECK = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(CHECK)
+HISTORY = HERE.parent / 'qwen4-35b-prefix-io-20261231/verify.py'
+_spec = importlib.util.spec_from_file_location('prefix_io', HISTORY)
+CACHE = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(CACHE)
+CHECK = CACHE.CHECK
 CHECK.HERE = HERE
 read = CHECK.read
 require = CHECK.require
@@ -47,6 +48,16 @@ def split(before, after):
     return tuple(round(b - a, 3) for a, b in zip(parts(before), parts(after), strict=True))
 
 
+def responses(control, rows, ids, count):
+    CACHE.cache_times(control)
+    CACHE.cache_times(rows)
+    previous = {row['response_id'] for row in control}
+    new = {row['response_id'] for row in rows}
+    require(len(previous) == len(new) == count and not new.intersection(previous | ids),
+            'reused response')
+    ids.update(previous | new)
+
+
 def pilot(tag, template, previous, ids):
     data, info = read(tag), read(tag + '-modes')
     cold = tag == 'cold-gdnfold'
@@ -69,9 +80,7 @@ def pilot(tag, template, previous, ids):
             and data['reservation'][-1]['freed'] == 1289, 'CUDA accounting')
     if cold:
         require(split(parent, data) == (4497.248, -726.96, -618.174), 'cold partition')
-    new = {row['response_id'] for row in rows}
-    require(len(new) == (3 if cold else 6) and not ids.intersection(new), 'reused response')
-    ids.update(new)
+    responses(parent['rows'], rows, ids, 3 if cold else 6)
     comparison = judge(parent['rows'], rows, [45056] if cold else [1024, 4096])
     require(comparison == read(tag + '-result'), 'pilot decision')
     print(tag, comparison['misses'] or 'pass')
