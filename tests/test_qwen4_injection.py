@@ -12,6 +12,26 @@ series = runpy.run_path(str(ROOT / 'tests/test_qwen4_staging.py'))['series']
 
 
 class OrderedHC(unittest.TestCase):
+    def test_each_server_reports_ordinary_mode_in_its_own_log(self):
+        lines = ['[q4t][capabilities] requested=text-greedy mtp=0 media=0 max_seq=1',
+                 '[q4t][capabilities] effective mtp=0 media_allowed=0 vision_loaded=0 max_seq=1']
+        tags = ('pilot-inject', 'small', 'long', 'performance', 'natural')
+        logs = {k: f'{i:064x}' for i, k in enumerate(tags)}
+        records = {k: dict(server_log_sha256=v, lines=lines) for k, v in logs.items()}
+        V['capabilities'](records, logs)
+        for tag in tags:
+            bad = deepcopy(records)
+            bad[tag]['lines'] = [lines[0], lines[1].replace('mtp=0', 'mtp=1')]
+            with self.assertRaises(ValueError):
+                V['capabilities'](bad, logs)
+            del bad[tag]
+            with self.assertRaises(ValueError):
+                V['capabilities'](bad, logs)
+        with self.assertRaises(ValueError):
+            V['capabilities'](records, dict(logs, natural=logs['small']))
+        with self.assertRaises(ValueError):
+            V['capabilities'](records, dict(logs, natural='f' * 64))
+
     def test_historical_pilots_stay_independent_after_failure(self):
         with patch.object(V['RUN'], 'read', return_value={
                 'lease': {'external_lease': True, 'lock_path': 'gpu-exclusive.lock'}}):

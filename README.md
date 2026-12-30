@@ -178,7 +178,9 @@ ordinary decoding, ordered arithmetic, retrieval, memory and cleanup. It
 compares input and output identities with the previous q4t and reports
 time to first token, decode rate and total time against vLLM with speculation
 disabled. The comparison uses only the recorded requests and needs no GPU.
-The pilot protects median decode at 1K and requires a 2% gain at 4K.
+The five server log digests link each request for plain decoding to its
+effective startup mode. The pilot protects median decode at 1K and requires
+a 2% gain at 4K.
 The full run requires at least 2% faster median decode at every length.
 
 For the ordered prefill study, run

@@ -139,7 +139,25 @@ def natural(before, after):
     return STAGING['plain_summary'](STAGING['RUN'].read('plain'), after)
 
 
+def capabilities(records, logs):
+    """Match the exported startup lines to each run's server log digest."""
+    require(set(records) == set(logs) == {
+        'pilot-inject', 'small', 'long', 'performance', 'natural'
+    } and len(set(logs.values())) == 5, 'startup records')
+    for tag, digest in logs.items():
+        require(re.fullmatch('[a-f0-9]{64}', digest)
+                and records[tag]['server_log_sha256'] == digest
+                and records[tag]['lines'] == [
+                    '[q4t][capabilities] requested=text-greedy mtp=0 media=0 max_seq=1',
+                    '[q4t][capabilities] effective mtp=0 media_allowed=0 vision_loaded=0 max_seq=1',
+                ], 'effective non-speculative mode')
+
+
 def verify():
+    logs = {tag: RUN.read(tag)['server_log_sha256']
+            for tag in ('pilot-inject', 'small', 'long', 'performance')}
+    logs['natural'] = RUN.read('natural')['server']['server_log']
+    capabilities(RUN.read('capabilities'), logs)
     print('Two-tier HTTP pilot', pilot())
     contracts()
     print('Five-tier improvements over ordered quad', validation())
