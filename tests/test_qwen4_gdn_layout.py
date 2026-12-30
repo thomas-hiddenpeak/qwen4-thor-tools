@@ -72,7 +72,10 @@ class GdnLayout(unittest.TestCase):
 
     def test_legacy_one_shot_cannot_substitute_for_the_session(self):
         sample = dict(status='OK', returncode=0)
-        for lease in [{}, dict(nvml_session={}), dict(nvml_worker_lifetime='lease')]:
+        legacy = dict(status='COMPLETED', child_returncode=0, compute_backend='nvml')
+        V['ROUND']['NVML']['verify_lease_samples'](legacy, [sample])
+        for lease in [legacy, dict(legacy, nvml_session={}),
+                      dict(legacy, nvml_worker_lifetime='lease')]:
             with self.assertRaises(ValueError):
                 V['monitor_session'](lease, [sample])
 
