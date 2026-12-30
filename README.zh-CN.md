@@ -102,6 +102,11 @@ GPU 租约中启动新的本机回环 q4t，单槽、预填 4096、上下文 176
 离线核对[有序候选](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1732)。
 五档验收和参考速度对照独立判定。
 
+后续超连接与单行投影变更在对应的配套工作区中执行
+`python3 -IB docs/evidence/qwen4-35b-hc-20261230/verify.py`。
+核对两轮先导、数值捕获、逐档比较及原始 15 条自然文本的输出摘要。
+原有 61 项主机合同和 3 项跳过的 Flash 文件检查分别核对。
+
 ### 核对 Flash NVFP4 兼容性
 
 在[引擎 #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719) 的配套工作区运行
