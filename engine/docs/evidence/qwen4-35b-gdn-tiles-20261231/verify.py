@@ -15,6 +15,11 @@ RULES = GDN['CHECK']
 ROOT = RULES['ROOT']
 require = OLD.require
 CONTROL = 'cold-gdnhost'
+INSTRUCTIONS = {
+    'gdntile': (1056, 'd4cbec2e6fb3c745bdf28d057919e538b912723483a393c0aa513ab4c55df2c5'),
+    'gdnvec': (1064, 'e384004db0e7e82c0078e50d66f20c45a9e84a8a6aed9dd6b29f691d4171bfe9'),
+    'gdnstrip': (1056, '90794d77db45d6d786999801081a91e060688f038e9daf2f8a3117c5c350fb0d'),
+}
 RAW = {
     'gdnhost': (
         '885e23bc1dd82eea0e722486639bd89b1dd42cd81caa5969971063d02edc3c50',
@@ -201,6 +206,12 @@ def check_scope(folder, pilots, extra=()):
     require(actual == expected, 'unexpected or missing records')
 
 
+def check_instructions(name, info):
+    require(info['binary'] == PROGRAM[name][2] and info['scalar_ffma'] == 512
+            and (info['instructions'], info['instruction_sha256']) == INSTRUCTIONS[name],
+            'static instruction record')
+
+
 def verify():
     variants = ['gdntile', 'gdnvec', 'gdnstrip']
     tags = [CONTROL] + ['cold-' + name for name in variants]
@@ -210,11 +221,7 @@ def verify():
     static = read('instructions')
     require(set(static) == set(variants), 'instruction inventory')
     for tag, name in zip(tags[1:], variants, strict=True):
-        info = static[name]
-        require(info['binary'] == PROGRAM[name][2] and info['scalar_ffma'] == 512
-                and info['instructions'] >= info['scalar_ffma']
-                and re.fullmatch('[a-f0-9]{64}', info['instruction_sha256']),
-                'static instruction record')
+        check_instructions(name, static[name])
         misses = pilot(tag)
         require(misses == [(45056, 'first total')], 'cold total must stop promotion')
         first = read(tag)['rows'][0]

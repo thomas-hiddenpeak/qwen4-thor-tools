@@ -106,6 +106,18 @@ class GdnTiles(unittest.TestCase):
                 with patch.dict(records, {name: value}), self.assertRaises(ValueError):
                     V['distinct'](['a', 'b'])
 
+    def test_instruction_count_and_digest_must_match_the_program(self):
+        for name, (count, digest) in V['INSTRUCTIONS'].items():
+            info = dict(binary=V['PROGRAM'][name][2], scalar_ffma=512, instructions=count,
+                        instruction_sha256=digest)
+            V['check_instructions'](name, info)
+            for other in set(V['INSTRUCTIONS']) - {name}:
+                altered = V['INSTRUCTIONS'][other][1]
+                with self.assertRaises(ValueError):
+                    V['check_instructions'](name, dict(info, instruction_sha256=altered))
+            with self.assertRaises(ValueError):
+                V['check_instructions'](name, dict(info, instructions=count + 1))
+
     def test_missing_or_extra_study(self):
         with TemporaryDirectory() as name:
             path = Path(name)
