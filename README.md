@@ -246,8 +246,10 @@ save, checksum and cancellation tests, actual MTP settings and device
 leases. Natural input comparisons require all earlier checks to pass
 and use the separately verified vLLM run with speculation disabled.
 Use `--emit-probes ENGINE_ROOT` with the measured Git revision present
-to recreate the five diagnostic sources in a new
-`.q4t-work/balance-probes` directory. Neither command needs a GPU.
+to recreate six diagnostic sources in a new
+`.q4t-work/balance-probes` directory. The cache suite covers failures
+before writes. The separate CPU probe checks positive short counts
+against real direct I/O. Neither command needs a GPU.
 
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the

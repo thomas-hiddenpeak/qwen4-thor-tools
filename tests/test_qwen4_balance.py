@@ -41,6 +41,28 @@ def metrics(first, rate, total):
 
 
 class Balance(unittest.TestCase):
+    def test_natural_window_includes_warmups_and_all_tiers(self):
+        rows = [dict(q4t=dict(elapsed_s=10.)) for _ in range(15)]
+        events = [dict(monotonic=1.), dict(monotonic=151.)]
+        V['natural_window'](rows, events)
+        with self.assertRaisesRegex(ValueError, 'exceed'):
+            V['natural_window'](rows[2:], events)
+        rows[0]['q4t']['elapsed_s'] += .01
+        with self.assertRaisesRegex(ValueError, 'exceed'):
+            V['natural_window'](rows, events)
+
+    def test_both_partial_syscall_counts_required(self):
+        marker = 'worker_short_count requested=8388608 returned=4194304 file_size=4194304'
+        lines = [marker, '[PASS] prefix_real_short_count_does_not_return_digest',
+                 marker, '[PASS] prefix_real_short_count_does_not_publish_snapshot',
+                 '2 tests, 2 passed, 0 failed, 0 skipped']
+        V['short_writes'](lines)
+        for i in (0, 2):
+            for edit in ['', marker.replace('returned=4194304', 'returned=8388608'),
+                         marker.replace('file_size=4194304', 'file_size=0')]:
+                with self.assertRaisesRegex(ValueError, 'short write'):
+                    V['short_writes'](lines[:i] + [edit] + lines[i + 1:])
+
     def test_private_program_bindings(self):
         for k in ('ARENA', 'JOINT'):
             self.assertNotEqual(V[k]['PROGRAM'], V['PROGRAM'])

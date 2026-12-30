@@ -96,6 +96,15 @@ def lease(tag, receipt):
     return cmd[-1]
 
 
+def natural_window(rows, events):
+    # The legacy natural client records durations but no absolute timestamps.
+    # Warmups also ran serially inside the exclusive lease.
+    elapsed = [r['q4t']['elapsed_s'] for r in rows]
+    require(len(elapsed) == 15 and all(0 < v < math.inf for v in elapsed)
+            and math.fsum(elapsed) <= events[1]['monotonic'] - events[0]['monotonic'],
+            'natural requests exceed lease window')
+
+
 def schedule(stages):
     previous = 0
     for tag, seconds, rows in stages:
@@ -106,6 +115,8 @@ def schedule(stages):
             server = RUN.read(PILOT if tag == PILOT else 'small')['server']
             require(server['argv'][5] == port, 'first server port')
         JOINT['check_window'](window, receipt, seconds, rows)
+        if tag == 'natural':
+            natural_window(RUN.read('natural')['rows'], window)
         require(previous < window[0]['monotonic'], 'overlapping stages')
         previous = receipt['finished']['monotonic']
 
@@ -149,6 +160,13 @@ def numeric(data, earlier):
             'single-row projection, expert or CPU comparison')
 
 
+def short_writes(lines):
+    count = 'worker_short_count requested=8388608 returned=4194304 file_size=4194304'
+    require(lines == [count, '[PASS] prefix_real_short_count_does_not_return_digest',
+                      count, '[PASS] prefix_real_short_count_does_not_publish_snapshot',
+                      '2 tests, 2 passed, 0 failed, 0 skipped'], 'short write counts or handling')
+
+
 def contracts():
     ARENA['contracts']()
     for filename in ('contracts.txt', 'direct.txt'):
@@ -157,6 +175,9 @@ def contracts():
     numeric(RUN.read(NUMERIC), ARENA['RUN'].read('numeric-arena'))
     cache = (HERE / 'cache-contracts.txt').read_bytes()
     require(hashlib.sha256(cache).hexdigest() == CACHE, 'cache fault and recovery contracts')
+    # The earlier FailNextWriteForTesting hook fails before the write call.
+    # A separately linked worker returns a real positive partial byte count.
+    short_writes((HERE / 'short-write.txt').read_text().splitlines())
 
 
 def validation(logs):
@@ -285,11 +306,13 @@ def probe_sources(engine):
     cpp = cpp.replace('ordered_projection=pass cases=24', 'ordered_projection=pass cases=27')
     files = {'compare.cu': cuda.encode(), 'with-prefill.cpp': cpp.encode()}
     files['cache-main.cpp'] = (HERE / 'cache-main.cpp.in').read_bytes()
+    files['short-write.cpp'] = (HERE / 'short-write.cpp.in').read_bytes()
     for test, fragment in [('server_cache_io_test.cpp', 'cache-io.cpp.in'),
                            ('server_session_isolation_test.cpp', 'session.cpp.in')]:
         files[test] = source('tests/' + test).encode() + (HERE / fragment).read_bytes()
     require({name: hashlib.sha256(data).hexdigest() for name, data in files.items()} == {
         'cache-main.cpp': 'f51b273149ea9dbef368c75ad329f7c2a0511ac59dd044aaaf109b529c74cbb0',
+        'short-write.cpp': '2ca8f2126779de8eb209ea1a050cb21131b02fe14b46d8f205729077159abfa6',
         'server_cache_io_test.cpp':
             '853298e0691f8241e2f3bcf1fae55d6eaa12c762facd0270255d72ec33c25c8f',
         'server_session_isolation_test.cpp':
