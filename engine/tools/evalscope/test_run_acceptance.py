@@ -47,6 +47,7 @@ class RunnerContractTest(unittest.TestCase):
         self.reply_model = None
         self.sent_model = None
         self.usage_model = None
+        self.draft_log = ''
 
     def tearDown(self):
         self.temp.cleanup()
@@ -59,6 +60,7 @@ class RunnerContractTest(unittest.TestCase):
                 f'requested_max_prefill=8192 effective_max_len={effective} '
                 'effective_max_seq=1 effective_max_prefill=8192 '
                 'budget_enabled=1 budget_feasible=true\n[q4t] serving on port 8000\n')
+        text += self.draft_log
         if 'stdout' in kwargs:
             kwargs['stdout'].write(text)
             kwargs['stdout'].flush()
@@ -173,11 +175,96 @@ class RunnerContractTest(unittest.TestCase):
             self.invoke('--qwen4-35b')
         self.assertFalse(self.read('exit.json')['http_output_checks_passed'])
 
+    def test_qwen4_explicit_full_head_mtp3(self):
+        self.qwen4_model()
+        self.draft_log = '[mtp-accept] request=chatcmpl-synthetic draft_counts=30,25,11,35\n'
+        self.invoke('--qwen4-35b', '--mtp', '--mtp-k', '3',
+                    '--perf-lengths', '1024', '--perf-repeats', '1')
+        server = self.read('server-command.json')['argv']
+        self.assertEqual(server[server.index('--max-seq') + 1], '1')
+        self.assertEqual(server[server.index('--mtp-k') + 1], '3')
+        self.assertIn('--mtp', server)
+        self.assertNotIn('--no-mtp', server)
+        self.assertNotIn('--mtp-subset-head', server)
+        activity = self.read('context-1024/mtp-activity.json')
+        self.assertEqual(activity[self.response_id]['plain_tail'], 3)
+        self.assertNotIn('Q4T_MTP_TIMING',
+                         self.read('server-command.json')['effective_q4t_environment'])
+        cmd, = self.clients
+        self.assertEqual(cmd[cmd.index('--model') + 1], 'qwen4-35b-a3b')
+
+    def test_qwen4_timing_limited_to_one_diagnostic(self):
+        self.qwen4_model()
+        self.draft_log = ('[mtp-accept] request=chatcmpl-synthetic draft_counts=0,0,0,63\n' +
+                          '[mtp-timing] B=1 draft=2.1 verify=8.0 extend+accept=0.4 '
+                          'ms (k=3 a=[3]) suffix=0\n' * 63)
+        for extra in ([], ['--perf-lengths', '1024'],
+                      ['--perf-lengths', '1024,4096', '--perf-repeats', '1'],
+                      ['--perf-lengths', '1024', '--perf-repeats', '1',
+                       '--extra-lengths', '1024', '--target-total', '4096']):
+            with self.assertRaises(SystemExit):
+                self.invoke('--qwen4-35b', '--mtp', '--mtp-phase-timing', *extra)
+        self.assertFalse(self.servers)
+        self.invoke('--qwen4-35b', '--mtp', '--mtp-phase-timing',
+                    '--perf-lengths', '1024', '--perf-repeats', '1')
+        server = self.read('server-command.json')
+        self.assertEqual(server['effective_q4t_environment']['Q4T_MTP_TIMING'], '1')
+        self.assertEqual(len(self.clients), 1)
+
+    def test_qwen4_rejects_plain_fallback_or_unmatched_histograms(self):
+        self.qwen4_model()
+        with self.assertRaisesRegex(RuntimeError, 'MTP response identity'):
+            self.invoke('--qwen4-35b', '--mtp', '--perf-lengths', '1024',
+                        '--perf-repeats', '1')
+        self.assertFalse(self.read('exit.json')['http_output_checks_passed'])
+        rows = [dict(response_id='a', actual_output=256)]
+        log = '[mtp-accept] request=a draft_counts=0,0,0,63\n'
+        for bad in [log * 2, log.replace('=a ', '=b '), log.replace('63', '0'),
+                    log.replace('63', '64'), log.replace('63', '9'), log.replace('63', '')]:
+            with self.assertRaises(RuntimeError):
+                runner.mtp3_activity(bad, rows)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(log, rows * 2)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(log, rows, timed=True)
+        with self.assertRaisesRegex(RuntimeError, 'phase record'):
+            runner.mtp3_activity(log + '[mtp-timing] invalid\n', rows, timed=True)
+
+    def test_mtp_coverage_cannot_reuse_a_previous_case(self):
+        first = '[mtp-accept] request=a draft_counts=0,0,0,63\n'
+        second = first.replace('=a ', '=b ')
+        a = [dict(response_id='a', actual_output=256)]
+        b = [dict(response_id='b', actual_output=256)]
+        previous = runner.mtp3_activity(first, a)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(first, a, previous=previous)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(first + second, a)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(second, b, previous=previous)
+        self.assertEqual(list(runner.mtp3_activity(first + second, b, previous=previous)), ['b'])
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity('[mtp-accept] request=a draft_counts=255,0,0,0\n', a)
+        timing = '[mtp-timing] B=1 draft=2.1 verify=8.0 extend+accept=0.4 ms (k=3 a=[{}]) suffix=0\n'
+        log = '[mtp-accept] request=a draft_counts=1,0,0,1\n'
+        short = [dict(response_id='a', actual_output=6)]
+        with self.assertRaisesRegex(RuntimeError, 'final MTP step'):
+            runner.mtp3_activity(log + timing.format(3) + timing.format(0), short, True)
+        runner.mtp3_activity(log + timing.format(0) + timing.format(3), short, True)
+        malformed = timing.format(3).rstrip() + ' gpu[ draft=0.1 ]\n'
+        with self.assertRaisesRegex(RuntimeError, 'phase record'):
+            runner.mtp3_activity(log + timing.format(0) + malformed, short, True)
+        full = timing.format(3).rstrip() + ' gpu[ draft=0.1 verify=8.0 extend=1.2 ]\n'
+        runner.mtp3_activity(log + timing.format(0) + full, short, True)
+
     def test_qwen4_bad_profile_fails_before_start(self):
         with self.assertRaises(SystemExit):
             self.invoke('--qwen4-35b')
         self.qwen4_model()
-        for extra in (['--mtp-default'], ['--mtp'], ['--moe-resident-slots', '8'],
+        for extra in (['--mtp-default'], ['--mtp', '--mtp-default'],
+                      ['--mtp', '--mtp-k', '2'], ['--mtp', '--mtp-suffix'],
+                      ['--mtp', '--mtp-subset-head', 'subset'],
+                      ['--moe-resident-slots', '8'],
                       ['--moe-trace-dir', 'trace', '--moe-trace-workload', 'workload']):
             with self.assertRaises(SystemExit):
                 self.invoke('--qwen4-35b', *extra)

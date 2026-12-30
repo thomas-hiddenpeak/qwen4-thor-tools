@@ -309,6 +309,56 @@ def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
     return parsed
 
 
+def mtp3_activity(log, responses, timed=False, previous=None):
+    """Require real K=3 steps for every 35B performance response."""
+    counts = {}
+    for line in log.splitlines():
+        if not line.startswith('[mtp-accept]'):
+            continue
+        match = re.fullmatch(r'\[mtp-accept\] request=(\S+) draft_counts=(\d+,\d+,\d+,\d+)', line)
+        if not match or match[1] in counts:
+            raise RuntimeError('malformed or duplicate MTP histogram')
+        counts[match[1]] = list(map(int, match[2].split(',')))
+    for rid, record in (previous or {}).items():
+        if counts.pop(rid, None) != record['draft_counts']:
+            raise RuntimeError('missing or changed prior MTP histogram')
+    rows = {}
+    for response in responses:
+        rid = response['response_id']
+        if rid not in counts or rid in rows:
+            raise RuntimeError('missing or repeated MTP response identity')
+        histogram = counts[rid]
+        committed = sum((i + 1) * n for i, n in enumerate(histogram))
+        tail = response['actual_output'] - committed
+        # MtpGenerationStepFits leaves one pending token and at most k more.
+        # At the last dispatch the committed batch plus its tail must have
+        # had room for all four positions and the next pending token.
+        if not 1 <= tail <= 4 or not any(histogram[4 - tail:]):
+            raise RuntimeError('MTP steps do not cover the performance response')
+        rows[rid] = {'draft_counts': histogram, 'plain_tail': tail}
+    if not rows or rows.keys() != counts.keys():
+        raise RuntimeError('unmatched MTP histogram')
+    if timed:
+        hist = [0] * 4
+        last = None
+        for line in log.splitlines():
+            if not line.startswith('[mtp-timing]'):
+                continue
+            match = re.fullmatch(
+                r'\[mtp-timing\] B=1 draft=(\d+\.\d) verify=(\d+\.\d) '
+                r'extend\+accept=(\d+\.\d) ms \(k=3 a=\[([0-3])\]\) suffix=0'
+                r'(?: gpu\[ draft=(\d+\.\d) verify=(\d+\.\d) extend=(\d+\.\d) \])?', line)
+            if not match or not all(math.isfinite(float(v)) for v in match.groups() if v):
+                raise RuntimeError('invalid MTP phase record')
+            last = int(match[4])
+            hist[last] += 1
+        if len(rows) != 1 or list(counts.values()) != [hist]:
+            raise RuntimeError('MTP phase counts disagree with the acceptance histogram')
+        if last is None or last + next(iter(rows.values()))['plain_tail'] < 4:
+            raise RuntimeError('impossible final MTP step')
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=['quality', 'performance', 'limits'], required=True)
@@ -374,15 +424,26 @@ def main():
                              'deployment acceptance.')
     parser.add_argument('--mtp-k', type=int, default=3,
                         help='MTP speculative steps k (serve default 3)')
+    parser.add_argument('--mtp-phase-timing', action='store_true',
+                        help='Collect draft/verify/extend timing on a single '
+                             '35B MTP3 diagnostic request only')
     args = parser.parse_args()
+    if args.mtp_phase_timing and not (
+            args.qwen4_35b and args.mtp and args.mode == 'performance' and
+            args.perf_lengths == '1024' and args.perf_repeats == 1 and
+            not args.extra_lengths and not args.target_total):
+        parser.error('--mtp-phase-timing requires --qwen4-35b --mtp with '
+                     'one 1024-token performance diagnostic')
     model = args.model_dir.resolve()
     tokenizer = model
     model_id = FLASH
     if args.qwen4_35b:
         if args.moe_trace_dir or args.moe_trace_workload:
             parser.error('--qwen4-35b does not support MoE trace collection')
-        if args.mtp or args.mtp_default or args.mtp_subset_head or args.moe_resident_slots:
-            parser.error('--qwen4-35b requires resident experts and non-speculative decoding')
+        if (args.mtp_default or args.mtp_subset_head or args.mtp_suffix or
+                args.moe_resident_slots or (args.mtp and args.mtp_k != 3)):
+            parser.error('--qwen4-35b requires resident experts and either plain '
+                         'decode or explicit full-head --mtp with k=3')
         tokenizer = model / 'tokenizer-compat'
         if not (tokenizer / 'tokenizer.json').is_file():
             parser.error('missing Qwen4 tokenizer-compat/tokenizer.json')
@@ -547,6 +608,8 @@ def main():
             command += ['--moe-hot-list', str(args.moe_hot_list.resolve())]
     if args.request_deadline_ms > 0:
         command += ['--request-deadline-ms', str(args.request_deadline_ms)]
+    if args.mtp_phase_timing:
+        env['Q4T_MTP_TIMING'] = '1'
     effective_q4t = {key: value for key, value in env.items()
                      if key.startswith('Q4T_')}
     hot_identity = None
@@ -590,6 +653,7 @@ def main():
             event(out, 'server_ready', pid=server.pid, capacity=capacity)
             if not capacity['matches_requested']:
                 raise RuntimeError('effective server capacity is missing or differs from requested capacity')
+            previous_mtp = {}
             for case, inputs, count, minimum, maximum, tokens, streaming in cases:
                 (out / 'memory-phase.txt').write_text(f'requests:{case.name}\n')
                 case.mkdir()
@@ -604,6 +668,12 @@ def main():
                            0 < r['actual_input'] + r['actual_output'] <=
                            capacity['effective']['max_len'] for r in parsed):
                     raise RuntimeError('actual request exceeds effective capacity')
+                if args.mode == 'performance' and args.qwen4_35b and args.mtp:
+                    activity = mtp3_activity((out / 'server.log').read_text(),
+                                             parsed, args.mtp_phase_timing,
+                                             previous_mtp)
+                    previous_mtp.update(activity)
+                    save(case / 'mtp-activity.json', activity)
                 if args.mode == 'quality':
                     expected = {r['prompt_sha256']: r for r in manifest}
                     for row in parsed:
