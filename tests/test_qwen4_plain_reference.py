@@ -43,6 +43,14 @@ class PlainClient(unittest.TestCase):
         self.assertEqual(row['decode_tps'], 255)
         self.assertEqual(row['elapsed_s'], 6)
         self.assertNotIn('text', row)
+        for bad_id in (b'a' * 129, '甲'.encode()):
+            with self.assertRaisesRegex(ValueError, 'response ID'):
+                parse([x.replace(b'ff33', bad_id) for x in stream()])
+        for bad in (b'0', b'false', b'[]'):
+            frames = stream()
+            frames[1] = frames[1].replace(b'"b"', bad)
+            with self.assertRaisesRegex(ValueError, 'invalid output text'):
+                parse(frames)
         with self.assertRaisesRegex(ValueError, 'missing DONE'):
             parse(stream()[:-1])
         for i, old, new in [(0, b'ff33', b'ab12'), (2, b'length', b'stop'),

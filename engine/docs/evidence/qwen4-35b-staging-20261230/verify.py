@@ -205,7 +205,7 @@ def plain_summary(reference, parent):
                 and row['prompt_tokens'] == actual['length'] and row['completion_tokens'] == 256
                 and row['finish'] == 'length' and row['chunks'] >= 2
                 and re.fullmatch('[a-f0-9]{64}', row['output_sha256'])
-                and re.fullmatch(r'chatcmpl-[\w-]+', row['request_id'])
+                and re.fullmatch(r'chatcmpl-[A-Za-z0-9_-]{1,128}', row['request_id'])
                 and row['request_id'] not in seen, 'plain stream')
         seen.add(row['request_id'])
     targets = {}
@@ -232,9 +232,9 @@ def plain():
     require(info['closed'] is True and info['status'] in (-15, 0)
             and info['revision'] == 'b5e5f103d0413640b83981af5b9cb932fd0e6d53'
             and info['identity_unchanged'] is True
-            and info['client'] == 'fae08a43c25e69a02420c6544b77a39500f8fc844221b0f671f713046ceae66f'
+            and info['client'] == '9d61097e1370adf819536e0800a44a138dfa43293f9a1d1bd5430930e9f55ca1'
             and info['reference'] == 'ef7e3bafe626b3024417a609407e913d15195bacf8001d624a7095e48630ea7f'
-            and info['controller'] == '6c12be19776bd08eef63e9c09b68f60b7ea5ebb16f591c97fd9009e34096451d'
+            and info['controller'] == '21bb29e9eaa02c46354458fa6a92795986f90cfda58c7f74adf2cb94bc0a7136'
             and info['report'] == hashlib.sha256((HERE / 'plain.json').read_bytes()).hexdigest()
             and re.fullmatch('[a-f0-9]{64}', info['log']) and info['polls'] > 0
             and min(info['available_gib_min'], info['disk_gib_min']) >= 12

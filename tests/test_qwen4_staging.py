@@ -40,6 +40,11 @@ class Staging(unittest.TestCase):
         parent = dict(files={}, rows=refs, q4t=by_tier)
         data = dict(files={}, rows=rows, plain=deepcopy(by_tier))
         self.assertTrue(V['plain_summary'](data, parent)[1024]['first_s'])
+        by_tier['4096'] = dict(first_s=.5, decode_tps=20., elapsed_s=13.25)
+        by_tier['16384'] = dict(first_s=1.5, decode_tps=30., elapsed_s=10.)
+        targets = V['plain_summary'](data, parent)
+        self.assertEqual(targets[4096], dict(first_s=True, decode_tps=False, elapsed_s=False))
+        self.assertEqual(targets[16384], dict(first_s=False, decode_tps=True, elapsed_s=True))
         for name in ('vllm:prefix_cache_hits_total', 'vllm:spec_decode_num_drafts_total',
                      'vllm:request_success_total'):
             bad = deepcopy(data)

@@ -74,7 +74,7 @@ def stream(response, start, clock=time.perf_counter):
         data = json.loads(payload)
         require(not data.get('error') and data['model'] == SOURCE['MODEL'], 'model or error')
         identity = identity or data['id']
-        require(isinstance(identity, str) and re.fullmatch(r'chatcmpl-[\w-]+', identity)
+        require(isinstance(identity, str) and re.fullmatch(r'chatcmpl-[A-Za-z0-9_-]{1,128}', identity)
                 and identity == data['id'], 'response ID')
         if data.get('usage'):
             require(usage is None, 'duplicate usage')
@@ -82,8 +82,11 @@ def stream(response, start, clock=time.perf_counter):
         require(len(data['choices']) <= 1, 'multiple choices')
         for choice in data['choices']:
             require(choice['index'] == 0 and not reasons, 'choice after finish')
-            delta = choice.get('delta') or {}
-            text = ''.join(delta.get(k) or '' for k in ('content', 'reasoning_content', 'reasoning'))
+            delta = choice.get('delta')
+            require(delta is None or isinstance(delta, dict), 'invalid delta')
+            pieces = [(delta or {}).get(k) for k in ('content', 'reasoning_content', 'reasoning')]
+            require(all(p is None or isinstance(p, str) for p in pieces), 'invalid output text')
+            text = ''.join(p for p in pieces if p)
             if text:
                 times.append(now)
                 digest.update(text.encode())
