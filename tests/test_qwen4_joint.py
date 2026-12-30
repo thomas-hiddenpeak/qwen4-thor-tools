@@ -95,6 +95,43 @@ class JointInputs(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check([a, b], r, limit, batch)
 
+    def schedule(self):
+        windows, receipts = {}, {}
+        for i, (name, limit) in enumerate((('pilot', 520), ('numeric-joint', 600),
+                                           ('validation', 4800), ('natural', 1200))):
+            start = 20001 + 6000 * i
+            end = start + limit
+            windows[name] = [dict(event='lease_acquired', pid=i + 1, monotonic=start),
+                             dict(event='lease_released', pid=i + 1, monotonic=end - .01,
+                                  status='COMPLETED')]
+            receipts[name] = dict(status='COMPLETED', finished=dict(pid=i + 1, monotonic=end))
+        return windows, receipts
+
+    def test_every_stage_has_its_own_deadline(self):
+        windows, receipts = self.schedule()
+        V['schedule'](windows, receipts)
+        for tag in windows:
+            bad = deepcopy(receipts)
+            bad[tag]['finished']['monotonic'] += .01
+            with self.assertRaisesRegex(ValueError, 'lease window'):
+                V['schedule'](windows, bad)
+        del receipts['numeric-joint']
+        with self.assertRaisesRegex(ValueError, 'lease stages'):
+            V['schedule'](windows, receipts)
+
+    def test_reject_overlapping_and_reordered_leases(self):
+        windows, receipts = self.schedule()
+        for earlier, later in zip(list(windows)[:-1], list(windows)[1:], strict=True):
+            for offset in (.01, 10000):
+                bad, records = deepcopy(windows), deepcopy(receipts)
+                shift = (bad[later][0]['monotonic']
+                         - records[earlier]['finished']['monotonic'] + offset)
+                for event in bad[later]:
+                    event['monotonic'] -= shift
+                records[later]['finished']['monotonic'] -= shift
+                with self.assertRaisesRegex(ValueError, "lease order"):
+                    V['schedule'](bad, records)
+
     def test_measured_parent_remains_the_qualified_injection(self):
         self.assertIs(V['PARENT'], V['INJECT']['RUN'])
         self.assertIsNot(V['PARENT'], V['GDN']['RUN'])

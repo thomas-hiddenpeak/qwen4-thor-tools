@@ -68,6 +68,18 @@ def lease(tag, *, pilot=None):
     return cmd[-1]
 
 
+def schedule(windows, records):
+    """Each measured stage must finish before the next lease is acquired."""
+    limits = {'pilot': 520, 'numeric-joint': 600, 'validation': 4800, 'natural': 1200}
+    require(windows.keys() == records.keys() == limits.keys(), 'lease stages')
+    previous = 0
+    for name, limit in limits.items():
+        events, record = windows[name], records[name]
+        check_window(events, record, limit, [])
+        require(previous <= events[0]['monotonic'], 'lease order')
+        previous = record['finished']['monotonic']
+
+
 def compare(before, after, *, pilot=False):
     tiers = TIERS[:2] if pilot else TIERS
     decode = QUAD['pairs'](before, after, tiers)
@@ -198,6 +210,10 @@ def capabilities(records, logs):
 
 
 def verify():
+    records = {'pilot': RUN.read('pilot-joint')['lease']}
+    for tag in ('numeric-joint', 'validation', 'natural'):
+        records[tag] = RUN.read(tag + '-lease')
+    schedule({tag: RUN.read(tag + '-window') for tag in records}, records)
     logs = {tag: RUN.read(tag)['server_log_sha256']
             for tag in ('pilot-joint', 'small', 'long', 'performance')}
     logs['natural'] = RUN.read('natural')['server']['server_log']
