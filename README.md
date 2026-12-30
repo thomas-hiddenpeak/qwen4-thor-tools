@@ -161,6 +161,13 @@ the four-value reads, the direct numeric comparisons and the original
 separately from cache hits and reports the same-device vLLM result separately
 from the improvement over the previous engine.
 
+The paired 35B MTP3 performance runner verifies each request separately.
+If a streaming request commits one ordinary target token before speculation,
+the lead position must equal the prompt length plus one and the final
+histogram must confirm it. With phase timing enabled, every step must also
+fall between these two records. The record reports `plain_lead` and `lead_position`
+only for that case. `plain_tail` still counts the final one to four tokens.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),

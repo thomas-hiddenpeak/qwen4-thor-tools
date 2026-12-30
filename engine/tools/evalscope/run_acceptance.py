@@ -312,15 +312,38 @@ def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
 def mtp3_activity(log, responses, timed=False, previous=None):
     """Require real K=3 steps for every 35B performance response."""
     counts = {}
-    for line in log.splitlines():
+    leads = {}
+    first_phase = last_phase = None
+    lead_at = {}
+    accept_at = {}
+    for index, line in enumerate(log.splitlines()):
+        if timed and line.startswith('[mtp-timing]'):
+            if first_phase is None:
+                first_phase = index
+            last_phase = index
+        if line.startswith('[mtp-lead]'):
+            lead = re.fullmatch(
+                r'\[mtp-lead\] request=(\S+) prompt=([1-9]\d*) position=([1-9]\d*)', line)
+            if (not lead or lead[1] in leads or lead[1] in counts or
+                    int(lead[3]) != int(lead[2]) + 1):
+                raise RuntimeError('invalid or duplicate committed MTP lead')
+            leads[lead[1]] = int(lead[3])
+            lead_at[lead[1]] = index
+            continue
         if not line.startswith('[mtp-accept]'):
             continue
-        match = re.fullmatch(r'\[mtp-accept\] request=(\S+) draft_counts=(\d+,\d+,\d+,\d+)', line)
+        match = re.fullmatch(
+            r'\[mtp-accept\] request=(\S+) draft_counts=(\d+,\d+,\d+,\d+)( plain_lead=1)?',
+            line)
         if not match or match[1] in counts:
             raise RuntimeError('malformed or duplicate MTP histogram')
+        if bool(match[3]) != (match[1] in leads):
+            raise RuntimeError('MTP lead missing its matching record')
         counts[match[1]] = list(map(int, match[2].split(',')))
+        accept_at[match[1]] = index
     for rid, record in (previous or {}).items():
-        if counts.pop(rid, None) != record['draft_counts']:
+        if (counts.pop(rid, None) != record['draft_counts'] or
+                leads.pop(rid, None) != record.get('lead_position')):
             raise RuntimeError('missing or changed prior MTP histogram')
     rows = {}
     for response in responses:
@@ -329,14 +352,24 @@ def mtp3_activity(log, responses, timed=False, previous=None):
             raise RuntimeError('missing or repeated MTP response identity')
         histogram = counts[rid]
         committed = sum((i + 1) * n for i, n in enumerate(histogram))
-        tail = response['actual_output'] - committed
+        lead = leads.get(rid)
+        if lead is not None and (response.get('request_stream') is not True or
+                                 response.get('actual_input') != lead - 1):
+            raise RuntimeError('MTP lead does not match the streaming prompt')
+        if timed and lead is not None and (
+                first_phase is None or
+                not lead_at[rid] < first_phase <= last_phase < accept_at[rid]):
+            raise RuntimeError('MTP phases outside committed lead and final histogram')
+        tail = response['actual_output'] - committed - int(lead is not None)
         # MtpGenerationStepFits leaves one pending token and at most k more.
         # At the last dispatch the committed batch plus its tail must have
         # had room for all four positions and the next pending token.
         if not 1 <= tail <= 4 or not any(histogram[4 - tail:]):
             raise RuntimeError('MTP steps do not cover the performance response')
         rows[rid] = {'draft_counts': histogram, 'plain_tail': tail}
-    if not rows or rows.keys() != counts.keys():
+        if lead is not None:
+            rows[rid].update(plain_lead=1, lead_position=lead)
+    if not rows or rows.keys() != counts.keys() or not leads.keys() <= rows.keys():
         raise RuntimeError('unmatched MTP histogram')
     if timed:
         hist = [0] * 4

@@ -230,6 +230,46 @@ class RunnerContractTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'phase record'):
             runner.mtp3_activity(log + '[mtp-timing] invalid\n', rows, timed=True)
 
+    def test_verified_lead_is_distinct_from_the_final_tail(self):
+        a = [dict(response_id='a', actual_input=1006, actual_output=256,
+                  request_stream=True)]
+        lead = '[mtp-lead] request=a prompt=1006 position=1007\n'
+        end = '[mtp-accept] request=a draft_counts=29,25,11,35 plain_lead=1\n'
+        prior = runner.mtp3_activity(lead + end, a)
+        self.assertEqual(prior, {'a': dict(draft_counts=[29, 25, 11, 35],
+                                           plain_tail=3, plain_lead=1,
+                                           lead_position=1007)})
+        b = [dict(response_id='b', actual_output=256)]
+        legacy = '[mtp-accept] request=b draft_counts=30,25,11,35\n'
+        self.assertEqual(runner.mtp3_activity(lead + end + legacy, b, previous=prior),
+                         {'b': dict(draft_counts=[30, 25, 11, 35], plain_tail=3)})
+        bad_lead = lead.replace('1006', '1007').replace('position=1007', 'position=1008')
+        for bad in [end, lead, lead * 2 + end, end + lead,
+                    lead + end.replace(' plain_lead=1', ''),
+                    lead + end.replace('lead=1', 'lead=2'),
+                    lead.replace('1007', '1008') + end, bad_lead + end,
+                    lead + end + lead.replace('=a ', '=b '),
+                    lead + end.replace('29,', '32,'),  # no ordinary tail
+                    lead + end.replace('29,', '27,'),  # five left
+                    lead + end.replace('29,25,11,35', '0,0,0,0')]:
+            with self.assertRaises(RuntimeError):
+                runner.mtp3_activity(bad, a)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(lead + end, [dict(a[0], request_stream=False)])
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(bad_lead + end + legacy, b, previous=prior)
+        # One real four-position step needs both the lead and its final tail.
+        single = end.replace('29,25,11,35', '0,0,0,1')
+        timing = '[mtp-timing] B=1 draft=1.0 verify=2.0 extend+accept=3.0 ms (k=3 a=[3]) suffix=0\n'
+        short = [dict(a[0], actual_output=6)]
+        runner.mtp3_activity(lead + timing + single, short, timed=True)
+        for bad in [timing + lead + single, lead + single + timing]:
+            with self.assertRaisesRegex(RuntimeError, 'phases outside'):
+                runner.mtp3_activity(bad, short, timed=True)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(lead + timing.replace('[3]', '[2]') + single,
+                                 short, timed=True)
+
     def test_mtp_coverage_cannot_reuse_a_previous_case(self):
         first = '[mtp-accept] request=a draft_counts=0,0,0,63\n'
         second = first.replace('=a ', '=b ')
