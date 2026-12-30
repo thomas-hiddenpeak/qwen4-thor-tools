@@ -112,6 +112,27 @@ run `python3 -IB docs/evidence/qwen4-35b-perf-20261229/verify.py` to replay
 the retained HTTP, numerical and GPU timing records offline. The verifier
 does not infer statistical equivalence or grant deployment approval.
 
+### Compare the Qwen4 35B reference workload
+
+From this repository, run
+`python3 -IB tools/qwen4_reference_speed.py RESULTS summary.json` on local
+vLLM `samples_qwen4_mtp3_kv6_qwen4-chat-v1_{1024,4096,16384}.jsonl` captures.
+The tool checks two warmups and three independent measured prompts per length.
+It reports the first and last nonempty stream times, decode rate and total
+time without retaining prompts or generated text. Use a fresh output file.
+
+For live replay add `--port PORT --tokenizer MODEL/tokenizer-compat/tokenizer.json`
+in an environment with Python `tokenizers`. Use a fresh loopback q4t server
+under the same engine GPU lease, one slot, 4096 prefill, 17664 context and
+no MTP. Preflight must reproduce every token ID using the messages or the
+rendered prompt. Early EOS fails the 256-token comparison. Check server
+cache events and shutdown separately. vLLM used MTP and ignored EOS.
+
+In the paired engine workspace, use
+`python3 -IB docs/evidence/qwen4-35b-speed-20261230/verify.py` to audit
+[the ordered candidate](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1732)
+offline. The five-tier decision and reference speed comparison are separate.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),

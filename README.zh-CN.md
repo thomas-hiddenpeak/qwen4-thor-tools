@@ -85,6 +85,23 @@ NVIDIA 权重载荷不同，不能互认这些结果。
 运行 `python3 -IB docs/evidence/qwen4-35b-perf-20261229/verify.py`，
 离线复核保留的 HTTP、数值及 GPU 计时记录。复核不推断统计等价性，也不授予部署资格。
 
+### 对照 Qwen4 35B 参考工作负载
+
+在本仓库运行 `python3 -IB tools/qwen4_reference_speed.py RESULTS summary.json`，
+读取本地 vLLM 的 `samples_qwen4_mtp3_kv6_qwen4-chat-v1_{1024,4096,16384}.jsonl`。
+每档先核对两次预热和三条各不相同的实测输入。报告包含流中首个和末个非空内容
+的时间、解码速度和总时间，不保留提示或生成正文。请使用新的输出文件。
+
+实机回放需在安装 Python `tokenizers` 的环境加上
+`--port PORT --tokenizer MODEL/tokenizer-compat/tokenizer.json`。在同一个引擎
+GPU 租约中启动新的本机回环 q4t，单槽、预填 4096、上下文 17664、关闭 MTP。
+预检须用消息或已渲染提示完整复现原词元 ID。提前停止不能通过 256 词元对照。
+另查服务端缓存和退出记录。vLLM 启用了 MTP 并忽略 EOS。
+
+在配套引擎工作区用 `python3 -IB docs/evidence/qwen4-35b-speed-20261230/verify.py`
+离线核对[有序候选](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1732)。
+五档验收和参考速度对照独立判定。
+
 ### 核对 Flash NVFP4 兼容性
 
 在[引擎 #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719) 的配套工作区运行
