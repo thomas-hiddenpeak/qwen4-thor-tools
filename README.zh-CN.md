@@ -178,6 +178,15 @@ GDN 与常驻专家预填实验在配套工作区执行
 可选的 `--emit-probes ENGINE_ROOT` 从实测 Git 提交重建两份数值检查源码，
 仅写入新建的 `.q4t-work/arena-probes`，不会启动模型或使用 GPU。
 
+35B 普通推理组合在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-balance-20261231/verify.py`。
+逐档复核未命中首词、解码速度和整段时间，另查 44K 共享前缀保存、
+校验与取消测试、MTP 实际状态和设备租约。前序全部达标后才核对自然
+输入，对照使用单独核验的无投机 vLLM 记录。本地 Git 有实测提交时，
+可加 `--emit-probes ENGINE_ROOT` 在新建的 `.q4t-work/balance-probes`
+中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
+直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
+
 多行有序预填研究在相应的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py`。
 复核提前读取停损、连续四值读取、直接数值对照和原有 61 项主机合同。

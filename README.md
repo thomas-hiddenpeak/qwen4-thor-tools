@@ -238,6 +238,19 @@ The optional `--emit-probes ENGINE_ROOT` mode reads the measured Git
 revision and reconstructs two diagnostic sources in a new
 `.q4t-work/arena-probes` directory. It never starts a model or uses a GPU.
 
+To review the combined ordinary 35B path, run
+`python3 -IB docs/evidence/qwen4-35b-balance-20261231/verify.py` in the
+matching workspace. The replay checks every tier's cold first token,
+decode rate and end-to-end time. It also checks the 44K shared prefix
+save, checksum and cancellation tests, actual MTP settings and device
+leases. Natural input comparisons require all earlier checks to pass
+and use the separately verified vLLM run with speculation disabled.
+Use `--emit-probes ENGINE_ROOT` with the measured Git revision present
+to recreate six diagnostic sources in a new
+`.q4t-work/balance-probes` directory. The cache suite covers failures
+before writes. The separate CPU probe checks positive short counts
+against real direct I/O. Neither command needs a GPU.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
