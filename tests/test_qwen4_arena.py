@@ -56,11 +56,13 @@ class Arena(unittest.TestCase):
     def test_ordinary_mode_and_dispatch(self):
         source, workspace, binary = V['IDENTITIES']['arena']
         data = dict(binary=binary, workspace=workspace, server_log_sha256='a' * 64)
-        log = dict(source=source, server_log_sha256='a' * 64, projections=V['PROJECTIONS'],
+        log = dict(source=source, workspace=workspace, server_log_sha256='a' * 64,
+                   projections=V['PROJECTIONS'],
                    lines=['[q4t][capabilities] requested=text-greedy mtp=0 media=0 max_seq=1',
                           '[q4t][capabilities] effective mtp=0 media_allowed=0 vision_loaded=0 max_seq=1'])
         V['mode']('arena', data, log)
         for name, record in [('grouped', log), ('arena', dict(log, projections=log['projections'][2:])),
+                             ('arena', dict(log, workspace='0' * 40)),
                              ('arena', dict(log, server_log_sha256='f' * 64))]:
             with self.assertRaises(ValueError):
                 V['mode'](name, data, record)
@@ -74,11 +76,24 @@ class Arena(unittest.TestCase):
         q = dict(enabled=True, scope='process_requested_cuda_bytes', physical_ram_limit=False,
                  peak_bytes=80, limit_bytes=100, byte_rejections=0, entry_rejections=0,
                  stream_rejections=0)
-        self.assertEqual(V['peak'](dict(quota=q), dict(quota=dict(q, peak_bytes=92))), 12)
+
+        def record(**edits):
+            return dict(quota=dict(q, **edits), reservation=[
+                dict(event=e, device_bytes=80)
+                for e in ('prepared', 'startup_complete', 'finalized')])
+
+        self.assertEqual(V['peak'](record(), record(peak_bytes=92)), 12)
         for edit in [dict(limit_bytes=110), dict(enabled=False), dict(byte_rejections=1),
                      dict(peak_bytes=0), dict(scope='physical')]:
             with self.assertRaises(ValueError):
-                V['peak'](dict(quota=q), dict(quota=dict(q, **edit)))
+                V['peak'](record(), record(**edit))
+        for a, b in [(record(), record(peak_bytes=1)), (record(peak_bytes=79), record())]:
+            with self.assertRaisesRegex(ValueError, 'reservation'):
+                V['peak'](a, b)
+        candidate = record()
+        candidate['reservation'][1]['device_bytes'] = 81
+        with self.assertRaisesRegex(ValueError, 'reservation'):
+            V['peak'](record(), candidate)
 
     def test_prompt_output_time_and_cache_mutations(self):
         a = series(1., 10.)
@@ -118,14 +133,20 @@ class Arena(unittest.TestCase):
             return {k: dict(first_s=first, elapsed_s=total, decode_tps=255 / (total - first))
                     for k in ('1024', '4096', '16384')}
         a = dict(q4t=metrics(1., 11.))
-        b = dict(q4t=metrics(.9, 10.9), reference=metrics(.25, 6.2))
-        report = V['natural_result'](a, b)
+        # The historical inline reference would suggest parity on all targets.
+        b = dict(q4t=metrics(.9, 10.9), reference=metrics(1.5, 15.))
+        plain = dict(plain=metrics(.25, 6.2))
+        report = V['natural_result'](a, b, plain)
         self.assertGreater(report['1024']['relative_to_vllm']['first_s'], 3.)
+        self.assertGreater(report['4096']['relative_to_vllm']['elapsed_s'], 1.)
+        self.assertLess(report['16384']['relative_to_vllm']['decode_tps'], 1.)
+        del b['reference']
+        self.assertEqual(report, V['natural_result'](a, b, plain))
         for name, change in [('first_s', .951), ('elapsed_s', 11.)]:
             c = deepcopy(b)
             c['q4t']['16384'][name] = change
             with self.assertRaises(ValueError):
-                V['natural_result'](a, c)
+                V['natural_result'](a, c, plain)
 
     def test_stage_boundaries_and_review_of_rejected_builds(self):
         tags = ['pilot-scan', 'pilot-grouped', 'pilot-arena', 'small', 'long', 'performance']

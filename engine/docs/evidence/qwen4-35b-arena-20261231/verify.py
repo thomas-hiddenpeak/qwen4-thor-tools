@@ -45,6 +45,7 @@ PROJECTIONS = [
 
 def mode(name, data, log):
     require((log['source'], data['workspace'], data['binary']) == IDENTITIES[name]
+            and log['workspace'] == data['workspace']
             and log['server_log_sha256'] == data['server_log_sha256']
             and re.fullmatch('[a-f0-9]{64}', data['server_log_sha256'])
             and log['lines'] == [
@@ -57,7 +58,12 @@ def mode(name, data, log):
 
 def peak(parent, data):
     a, b = (x['quota'] for x in (parent, data))
-    for q in (a, b):
+    for q, item in ((a, parent), (b, data)):
+        reservation = item['reservation']
+        require([r['event'] for r in reservation] ==
+                ['prepared', 'startup_complete', 'finalized']
+                and all(0 < r['device_bytes'] <= q['peak_bytes'] for r in reservation),
+                'reservation exceeds reported peak')
         require(q['enabled'] is True and q['scope'] == 'process_requested_cuda_bytes'
                 and q['physical_ram_limit'] is False
                 and 0 < q['peak_bytes'] <= q['limit_bytes']
@@ -216,10 +222,10 @@ def validation(logs):
     return ordered + after, misses
 
 
-def natural_result(before, after):
+def natural_result(before, after, plain):
     results = {}
     for n in ('1024', '4096', '16384'):
-        a, b, ref = before['q4t'][n], after['q4t'][n], after['reference'][n]
+        a, b, ref = before['q4t'][n], after['q4t'][n], plain['plain'][n]
         require(b['first_s'] <= .95 * a['first_s'] and b['elapsed_s'] < a['elapsed_s'],
                 f'natural prompt target at {n}')
         results[n] = dict(cold_gain=1 - b['first_s'] / a['first_s'],
@@ -232,14 +238,21 @@ def natural_result(before, after):
 
 def natural(log):
     a, b = PARENT.read('natural'), RUN.read('natural')
+    # These historical transcripts pin the prompts and the ordinary q4t
+    # responses. Their embedded reference used speculation. Only the separate
+    # plain capture and its validated launch and counters supply vLLM timings.
     PARENT.reference_report(a)
-    matched = RUN.reference_report(b)
+    RUN.reference_report(b)
+    staging = JOINT['STAGING']
+    staging['plain']()
+    plain = staging['RUN'].read('plain')
+    matched = staging['plain_summary'](plain, b)
     JOINT['STAGING']['HC']['same_responses'](a['rows'], b['rows'])
     server = b['server']
     require(peak(a['server'], server) <= 0, 'natural peak')
-    mode('arena', dict(binary=server['binary'], workspace=WORKSPACE,
+    mode('arena', dict(binary=server['binary'], workspace=log['workspace'],
                        server_log_sha256=server['server_log']), log)
-    print('Natural prompt medians', natural_result(a, b), 'matched vLLM', matched)
+    print('Natural prompt medians', natural_result(a, b, plain), 'matched plain vLLM', matched)
 
 
 def pilots(logs):
