@@ -251,6 +251,15 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the ordinary 35B layer-save experiment, run
+`python3 -IB docs/evidence/qwen4-35b-layer-save-20261231/verify.py`
+in the paired workspace. It checks the two HTTP pilots, the state copied
+before committing the last eight layers, host cancellation and recovery records,
+numerical results and the full five-tier decision. The save time includes
+the final wait. Add `--check-sources ENGINE_ROOT` to check the probe sources
+with engine commit `b44e19f92d60574ca99e730f0267a32d1eb3743e`
+and the strict control available locally. Both checks run offline.
+
 For the paired projection study, run
 `python3 -IB docs/evidence/qwen4-35b-projection-store-20261231/verify.py`
 in its matching workspace. The offline replay compares ordinary inference

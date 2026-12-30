@@ -187,6 +187,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在普通推理分层保存试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-layer-save-20261231/verify.py`，
+可复核两轮 HTTP 先导、尾部八层提交前复制的状态、主机取消与恢复记录、
+数值结果和完整五档判定。保存耗时包含等待尾层的时间。
+加上 `--check-sources ENGINE_ROOT` 可核对诊断源码。本地需有引擎提交
+`b44e19f92d60574ca99e730f0267a32d1eb3743e` 和严格对照。两种检查均离线执行。
+
 在投影写回研究的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-projection-store-20261231/verify.py`，
 可离线比较普通推理与历史对照、同一 GPU 租约内第二次启动的对照。
