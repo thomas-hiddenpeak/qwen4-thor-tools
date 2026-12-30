@@ -90,9 +90,12 @@ class Vocab(unittest.TestCase):
         hit = dict(event='restore', ms=1000, source='shared', prefix=45049, layout='target',
                    error='none')
         event = dict(hit, event='save', disk_bytes=1131884544, ms=2217.653)
-        data = dict(rows=[dict(cache=[dict(hit, prefix=0, source='session'), event]),
-                          dict(cache=[hit]), dict(cache=[hit.copy()])])
+        data = dict(rows=[dict(ttft=4.0, cache=[dict(hit, prefix=0, source='session', ms=1), event]),
+                          dict(ttft=4.0, cache=[hit]), dict(ttft=4.0, cache=[hit.copy()])])
         self.assertEqual(V['save_ms'](data), 2217.653)
+        for row, time in zip(data['rows'], (2.218, 1.0, 0.5), strict=True):
+            with patch.dict(row, ttft=time), self.assertRaises(ValueError):
+                V['save_ms'](data)
         for change in (dict(ms=0), dict(error='eio'), dict(prefix=0), dict(source='session'),
                        dict(layout='other'), dict(disk_bytes=1131884543)):
             with patch.dict(event, change), self.assertRaises(ValueError):

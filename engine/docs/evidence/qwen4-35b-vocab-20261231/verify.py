@@ -167,6 +167,10 @@ def code(both):
 
 
 def save_ms(data):
+    for row in data['rows']:
+        durations = [event['ms'] for event in row['cache']]
+        require(all(ms >= 0 for ms in durations)
+                and sum(durations) < 1000 * row['ttft'], 'cache events outside first token')
     first, second, third = [row['cache'] for row in data['rows']]
     require(len(first) == 2 and first[0]['event'] == 'restore' and first[0]['prefix'] == 0
             and first[0]['error'] == 'none', 'independent cold start')
