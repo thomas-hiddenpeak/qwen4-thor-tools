@@ -49,19 +49,39 @@ def check_mode(data, info, tag):
             and data['server']['effective_q4t_environment'] == {}, 'ordinary GDN pilot identity')
 
 
-def check_lease(tag, rows, seconds, pids=None):
+def monitor_session(lease, samples):
+    # The shared reader can also open legacy one-shot records. These
+    # experiments specifically required one reaped worker per lease.
+    require(lease.get('nvml_worker_lifetime') == 'lease'
+            and isinstance(lease.get('nvml_session'), dict), 'expected lease-scoped NVML')
+    ROUND['NVML']['verify_lease_samples'](lease, samples)
+
+
+def check_coverage(samples, servers):
+    for pid, requests in servers:
+        start = requests[0]['timing']['start_monotonic_seconds']
+        end = requests[-1]['timing']['end_monotonic_seconds']
+        owners = [s['pids'] for s in samples if start <= s['monotonic'] <= end]
+        require(type(pid) is int and pid > 0 and end > start
+                and (end - start <= 1 or owners) and all(p == [pid] for p in owners),
+                'GPU PID inside HTTP window')
+
+
+def check_lease(tag, rows, seconds, servers=()):
     lease = read(tag + '-lease')
     window = read(tag + '-window')
     raw = (HERE / f'{tag}-queries.jsonl').read_bytes()
     samples = [json.loads(line) for line in raw.splitlines()]
     require(sha256(raw).hexdigest() == lease['retained_samples_sha256'], 'query digest')
-    ROUND['NVML']['verify_lease_samples'](lease, samples)
+    monitor_session(lease, samples)
     require(type(lease['child_returncode']) is int and lease['child_returncode'] == 0 and lease['external_lease'] is False
             and lease['performance_acceptance'] is False and lease['compute_backend'] == 'nvml'
             and lease['lock_path'] == 'gpu-exclusive.lock'
             and lease['poll_interval_seconds'] == 1.0
             and lease['retained_samples'] == len(samples) > 0, 'exclusive monitor')
+    pids = [pid for pid, _ in servers] if servers else None
     ordered_pids(samples, window[0]['monotonic'], window[1]['monotonic'], pids)
+    check_coverage(samples, servers)
     PARENT['JOINT']['check_window'](window, lease, seconds, rows)
     port = lease['command'][-1]
     require(port.isdecimal() and 0 < int(port) < 65536, 'command port')
@@ -73,7 +93,7 @@ def pilot(tag, before):
     data = read(tag)
     rows = data['rows']
     check_mode(data, read(tag + '-modes'), tag)
-    cmd, port = check_lease(tag, rows, 520, [read(tag + '-modes')['server_pid']])
+    cmd, port = check_lease(tag, rows, 520, [(read(tag + '-modes')['server_pid'], rows)])
     expected = CHECK['command'](tag)
     expected[-2] = CHECK['ROOT'] + '/balance/.q4t-work/pilot-balance/http/results.json'
     argv = list(parent['server']['argv'])
@@ -149,9 +169,9 @@ def ordered_pids(samples, lower, upper, expected):
         require(result == expected, 'observed server order')
 
 
-def stage_command(tag, previous, seconds, rows, pids=None):
+def stage_command(tag, previous, seconds, rows, servers=()):
     script = {NUMERIC: 'check', 'validation': 'full', 'natural': 'natural'}[tag]
-    command, port = check_lease(tag, rows, seconds, pids)
+    command, port = check_lease(tag, rows, seconds, servers)
     root = CHECK['ROOT']
     home = f'{root}/gdnflow/.q4t-work/{tag}/isolated-home'
     expected = ['env', f'HOME={home}', f'XDG_CACHE_HOME={home}/.cache',
@@ -199,7 +219,7 @@ def verify_numeric():
 
 def validation():
     rows = []
-    pids = []
+    servers = []
     tiers = PARENT['JOINT']['TIERS']
     manifest = RUN.OLD['read']('quality')
     logs = set()
@@ -208,8 +228,6 @@ def validation():
         parent, data = RUN.read(tag), read(tag)
         check_mode(data, modes, THIRD)
         logs.add(data['server_log_sha256'])
-        require(type(modes['server_pid']) is int, 'server pid')
-        pids.append(modes['server_pid'])
         require(PARENT['ARENA']['peak'](parent, data) <= 0
                 and all(parent[key] == data[key] for key in
                         ('exit', 'build_cache', 'plan', 'capacity', 'runner', 'evalscope'))
@@ -223,9 +241,10 @@ def validation():
             RUN.OLD['cache_paths'](new, quality=True)
             require(RUN.OLD['quality'](old, tasks) == RUN.OLD['quality'](new, tasks)
                     and [r['id'] for r in old] == [r['id'] for r in new], 'retrieval')
+        servers.append((modes['server_pid'], new))
         rows.extend(new)
-    port = stage_command('validation', NUMERIC, 4800, rows, pids)
-    require(read('small')['server']['argv'][5] == port and len(logs) == len(set(pids)) == 3
+    port = stage_command('validation', NUMERIC, 4800, rows, servers)
+    require(read('small')['server']['argv'][5] == port and len(logs) == len({pid for pid, _ in servers}) == 3
             and len(rows) == len({r['response_id'] for r in rows}) == 26, 'three servers')
     result = CHECK['decode_decision'](old, new, tiers)
     require(json.loads(json.dumps(result, allow_nan=False)) == read('validation-result'),

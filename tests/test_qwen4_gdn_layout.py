@@ -70,6 +70,28 @@ class GdnLayout(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_mode(data, dict(fields, projections=[]))
 
+    def test_legacy_one_shot_cannot_substitute_for_the_session(self):
+        sample = dict(status='OK', returncode=0)
+        for lease in [{}, dict(nvml_session={}), dict(nvml_worker_lifetime='lease')]:
+            with self.assertRaises(ValueError):
+                V['monitor_session'](lease, [sample])
+
+    def test_pid_order_alone_cannot_prove_request_coverage(self):
+        def group(pid, begin, end):
+            return pid, [dict(timing=dict(start_monotonic_seconds=begin,
+                                          end_monotonic_seconds=end))]
+
+        servers = [group(20, 1.5, 2.9), group(30, 3.5, 5.5)]
+        samples = [dict(monotonic=i, device_count=1, pids=pids)
+                   for i, pids in enumerate([[], [20], [20], [30], [30], []], 1)]
+        V['check_coverage'](samples, servers)
+        samples[3]['pids'] = [20]
+        V['ordered_pids'](samples, 0, 7, [20, 30])
+        with self.assertRaises(ValueError):
+            V['check_coverage'](samples, servers)
+        with self.assertRaises(ValueError):
+            V['check_coverage'](samples[:3], servers)
+
     def test_multiple_servers_require_serial_ownership(self):
         def sequence(*owners):
             return [dict(device_count=1, monotonic=i, pids=entry)
