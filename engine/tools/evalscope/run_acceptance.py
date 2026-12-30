@@ -381,8 +381,10 @@ def main():
     if args.qwen4_35b:
         if args.moe_trace_dir or args.moe_trace_workload:
             parser.error('--qwen4-35b does not support MoE trace collection')
-        if args.mtp or args.mtp_default or args.mtp_subset_head or args.moe_resident_slots:
-            parser.error('--qwen4-35b requires resident experts and non-speculative decoding')
+        if (args.mtp_default or args.mtp_subset_head or args.mtp_suffix or
+                args.moe_resident_slots or (args.mtp and args.mtp_k != 3)):
+            parser.error('--qwen4-35b requires resident experts and either plain '
+                         'decode or explicit full-head --mtp with k=3')
         tokenizer = model / 'tokenizer-compat'
         if not (tokenizer / 'tokenizer.json').is_file():
             parser.error('missing Qwen4 tokenizer-compat/tokenizer.json')

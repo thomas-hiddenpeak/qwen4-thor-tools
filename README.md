@@ -97,8 +97,11 @@ unchanged. Do not transfer these results to NVIDIA's different payload.
 For the single-stream HTTP matrix in the paired engine workspace, add
 `--qwen4-35b` to `tools/evalscope/run_acceptance.py`. Pass the checkpoint
 root as `--model-dir`. The client uses its local `tokenizer-compat` directory
-and checks the `qwen4-35b-a3b` ID on requests and responses. Keep MTP off
-and experts resident. Use references generated with this model. The default
+and checks the `qwen4-35b-a3b` ID on requests and responses. The baseline
+uses plain decoding and resident experts. Only on a matching experimental
+engine, add `--mtp --mtp-k 3` to test a single slot with the full head.
+Check the server counters for actual draft and verification activity.
+Use references generated with this model. The default
 profile and existing Flash reference files remain unchanged.
 
 For exact-length retrieval, prepare the 11 prompts once with the local

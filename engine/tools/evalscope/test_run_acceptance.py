@@ -173,11 +173,27 @@ class RunnerContractTest(unittest.TestCase):
             self.invoke('--qwen4-35b')
         self.assertFalse(self.read('exit.json')['http_output_checks_passed'])
 
+    def test_qwen4_explicit_full_head_mtp3(self):
+        self.qwen4_model()
+        self.invoke('--qwen4-35b', '--mtp', '--mtp-k', '3',
+                    '--perf-lengths', '1024', '--perf-repeats', '1')
+        server = self.read('server-command.json')['argv']
+        self.assertEqual(server[server.index('--max-seq') + 1], '1')
+        self.assertEqual(server[server.index('--mtp-k') + 1], '3')
+        self.assertIn('--mtp', server)
+        self.assertNotIn('--no-mtp', server)
+        self.assertNotIn('--mtp-subset-head', server)
+        cmd, = self.clients
+        self.assertEqual(cmd[cmd.index('--model') + 1], 'qwen4-35b-a3b')
+
     def test_qwen4_bad_profile_fails_before_start(self):
         with self.assertRaises(SystemExit):
             self.invoke('--qwen4-35b')
         self.qwen4_model()
-        for extra in (['--mtp-default'], ['--mtp'], ['--moe-resident-slots', '8'],
+        for extra in (['--mtp-default'], ['--mtp', '--mtp-default'],
+                      ['--mtp', '--mtp-k', '2'], ['--mtp', '--mtp-suffix'],
+                      ['--mtp', '--mtp-subset-head', 'subset'],
+                      ['--moe-resident-slots', '8'],
                       ['--moe-trace-dir', 'trace', '--moe-trace-workload', 'workload']):
             with self.assertRaises(SystemExit):
                 self.invoke('--qwen4-35b', *extra)
