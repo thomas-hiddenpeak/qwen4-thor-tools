@@ -309,6 +309,43 @@ def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
     return parsed
 
 
+def mtp3_activity(log, responses, timed=False):
+    """Require real K=3 steps for every 35B performance response."""
+    counts = {}
+    for line in log.splitlines():
+        if not line.startswith('[mtp-accept]'):
+            continue
+        match = re.fullmatch(r'\[mtp-accept\] request=(\S+) draft_counts=(\d+,\d+,\d+,\d+)', line)
+        if not match or match[1] in counts:
+            raise RuntimeError('malformed or duplicate MTP histogram')
+        counts[match[1]] = list(map(int, match[2].split(',')))
+    rows = {}
+    for response in responses:
+        rid = response['response_id']
+        if rid not in counts or rid in rows:
+            raise RuntimeError('missing or repeated MTP response identity')
+        histogram = counts[rid]
+        committed = sum((i + 1) * n for i, n in enumerate(histogram))
+        tail = response['actual_output'] - committed
+        # MtpGenerationStepFits leaves one pending token and at most k more.
+        if not committed or not 1 <= tail <= 4:
+            raise RuntimeError('MTP steps do not cover the performance response')
+        rows[rid] = {'draft_counts': histogram, 'plain_tail': tail}
+    if timed:
+        hist = [0] * 4
+        for line in log.splitlines():
+            if not line.startswith('[mtp-timing]'):
+                continue
+            match = re.match(r'\[mtp-timing\] B=1 draft=(\d+\.\d) verify=(\d+\.\d) '
+                             r'extend\+accept=(\d+\.\d) ms \(k=3 a=\[([0-3])\]\) suffix=0(?: |$)', line)
+            if not match or not all(math.isfinite(float(v)) for v in match.groups()[:3]):
+                raise RuntimeError('invalid MTP phase record')
+            hist[int(match[4])] += 1
+        if len(rows) != 1 or list(counts.values()) != [hist]:
+            raise RuntimeError('MTP phase counts disagree with the acceptance histogram')
+    return rows
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', choices=['quality', 'performance', 'limits'], required=True)
@@ -380,7 +417,8 @@ def main():
     args = parser.parse_args()
     if args.mtp_phase_timing and not (
             args.qwen4_35b and args.mtp and args.mode == 'performance' and
-            args.perf_lengths == '1024' and args.perf_repeats == 1):
+            args.perf_lengths == '1024' and args.perf_repeats == 1 and
+            not args.extra_lengths and not args.target_total):
         parser.error('--mtp-phase-timing requires --qwen4-35b --mtp with '
                      'one 1024-token performance diagnostic')
     model = args.model_dir.resolve()
@@ -616,6 +654,10 @@ def main():
                            0 < r['actual_input'] + r['actual_output'] <=
                            capacity['effective']['max_len'] for r in parsed):
                     raise RuntimeError('actual request exceeds effective capacity')
+                if args.mode == 'performance' and args.qwen4_35b and args.mtp:
+                    activity = mtp3_activity((out / 'server.log').read_text(),
+                                             parsed, args.mtp_phase_timing)
+                    save(case / 'mtp-activity.json', activity)
                 if args.mode == 'quality':
                     expected = {r['prompt_sha256']: r for r in manifest}
                     for row in parsed:

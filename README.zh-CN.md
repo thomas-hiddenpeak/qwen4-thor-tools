@@ -76,7 +76,8 @@ NVIDIA 权重载荷不同，不能互认这些结果。
 加 `--qwen4-35b` 并将权重根目录传给 `--model-dir`。客户端使用本地
 `tokenizer-compat` 目录，检查请求和响应中的 `qwen4-35b-a3b` 服务名。
 基线使用非投机解码、专家驻留。仅在配套的试验引擎上加 `--mtp --mtp-k 3`
-测试单槽全量输出头，并核对服务端计数确认实际发生了草稿和验证。
+测试单槽全量输出头。性能入口逐条核对响应 ID 和服务端接受次数直方图，
+在 `mtp-activity.json` 记录结尾的普通解码词元数。
 单独诊断时再加 `--mode performance --perf-lengths 1024 --perf-repeats 1
 --mtp-phase-timing`，带计时的请求不计入速度对比。
 对照使用同一模型生成的参考，默认配置和现有 Flash 参考不变。
