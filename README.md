@@ -192,6 +192,14 @@ injection build. The first 200K request took longer overall, stopping
 the trial before natural prompts. A successful replay verifies this
 NO_GO decision and reports the first-token differences separately.
 
+For the combination of narrow prefill tiles and joint single-token
+projections, use `python3 -IB docs/evidence/qwen4-35b-joint-20261230/verify.py`
+with the corresponding engine evidence. The baseline is the qualified
+injection build. The offline replay checks the first request separately
+from the median, requires a 5% median decode gain at each length and
+checks all 23 projection cases. It keeps comparisons with plain vLLM
+separate from the decision against the parent.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
