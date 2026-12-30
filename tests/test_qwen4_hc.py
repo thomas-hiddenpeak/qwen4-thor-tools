@@ -20,7 +20,10 @@ def rows(decode, first, tiers):
                                 error='none', ms=0.0)
                 cache = ([event('restore', 0, 'session'), event('save', tokens - 1, 'shared')]
                          if not index else [event('restore', tokens - 1, 'shared')])
-            result.append(dict(length=tier, actual_input=tokens, actual_output=256,
+            start = 100 * len(result)
+            timing = dict(start_monotonic_seconds=start,
+                          end_monotonic_seconds=start + first + 255 / decode)
+            result.append(dict(length=tier, actual_input=tokens, actual_output=256, timing=timing,
                                requested_max_tokens=256, finish=['length'], cache=cache,
                                ttft=first, latency=first + 255 / decode, decode_tps=decode,
                                output_sha256='a' * 64, prompt_sha256='b' * 64))
@@ -63,6 +66,18 @@ class HcEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'contracts'):
             V['host_contracts'](lines, new)
 
+    def test_reordered_uncached_first_prompt(self):
+        tiers = V['RUN'].OLD['LENGTHS']
+        a = rows(20, 1.5, tiers)
+        b = rows(22, 1.4, tiers)
+        for side in (a, b):
+            side[0], side[1] = side[1], side[0]
+            with self.assertRaisesRegex(ValueError, 'single-stream order'):
+                V['compare_tiers'](a, b)
+            with self.assertRaisesRegex(ValueError, 'single-stream order'):
+                V['pilot_gain']('pair', a[:3], b[:3])
+            side[0], side[1] = side[1], side[0]
+
     def test_guarded_capture_and_numerical_bound(self):
         base = dict(captures={str(i): 'a' * 64 for i in range(45)},
                     comparison=dict(logits_l2=.14, decode_l2=.149))
@@ -70,6 +85,13 @@ class HcEvidenceTests(unittest.TestCase):
             'ordered_projection=pass cases=14', 'expert_decode=pass layers=3 lanes=6144',
             'layers=40 slots=2 first=11751 second=13 decode_equal=1'])
         V['numeric']('wide', new, base)
+        parent = dict(new, binary=V['BASE'].CAPTURE['expert'],
+                      capture=['ordered_projection=pass cases=11'] + new['capture'][1:])
+        V['numeric']('expert', parent, base)
+        for invalid in (new, dict(new, binary=parent['binary']),
+                        dict(parent, binary=new['binary'])):
+            with self.assertRaisesRegex(ValueError, 'numerical'):
+                V['numeric']('expert', invalid, base)
         for invalid in (dict(new, binary=V['BASE'].CAPTURE['expert']),
                         dict(new, capture=new['capture'][::2]),
                         dict(new, captures={**base['captures'], '42': 'f' * 64})):

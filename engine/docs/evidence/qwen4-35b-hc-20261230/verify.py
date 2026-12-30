@@ -72,8 +72,9 @@ def host_contracts(before, current):
 
 
 def numeric(variant, obs, baseline):
-    cases = {'pair': 13, 'wide': 14}[variant]
-    require(obs['binary'] == CAPTURE[variant] and obs['capture'] == [
+    cases = {'expert': 11, 'pair': 13, 'wide': 14}[variant]
+    binary = BASE.CAPTURE['expert'] if variant == 'expert' else CAPTURE[variant]
+    require(obs['binary'] == binary and obs['capture'] == [
         f'ordered_projection=pass cases={cases}', 'expert_decode=pass layers=3 lanes=6144',
         'layers=40 slots=2 first=11751 second=13 decode_equal=1']
         and len(obs['captures']) == 45 and obs['captures'] == baseline['captures']
@@ -82,8 +83,19 @@ def numeric(variant, obs, baseline):
         'ordered numerical contract')
 
 
+def single_stream(rows):
+    end = 0
+    for row in rows:
+        timing = row['timing']
+        start = timing['start_monotonic_seconds']
+        require(end <= start < timing['end_monotonic_seconds'], 'single-stream order')
+        end = timing['end_monotonic_seconds']
+
+
 def pilot_gain(variant, before, after):
     require(len(before) == len(after) == 3, 'pilot request count')
+    single_stream(before)
+    single_stream(after)
     gain = RUN.OLD['comparison'](before, after, [1024])[1024]
     first, second = (median(r['ttft'] for r in series) for series in (before, after))
     require(gain >= .05 and (variant != 'pair' or second <= first * .97)
@@ -95,6 +107,9 @@ def pilots():
     host_contracts((BASE.HERE / 'contracts.txt').read_text().splitlines(),
                    (HERE / 'contracts.txt').read_text().splitlines())
     rows = BASE.http('pilot-expert', 'expert')
+    baseline = BASE.read('numeric-expert')
+    BASE.lease('numeric-expert', 'expert', BASE.read('numeric-expert-lease'))
+    numeric('expert', baseline, BASE.OLD['read']('numeric'))
     for variant in PROGRAM:
         pilot, profile, capture = (f'{k}-{variant}' for k in ('pilot', 'profile', 'numeric'))
         for tag in (pilot, profile, capture):
@@ -106,13 +121,14 @@ def pilots():
                     'pilot or diagnostic memory')
         RUN.timings(profile)
         RUN.OLD['comparison'](rows, RUN.http(profile, variant), [1024])
-        numeric(variant, RUN.read(capture), BASE.read('numeric-expert'))
+        numeric(variant, RUN.read(capture), baseline)
         rows = next_rows
 
 
 def compare_tiers(before, after):
     tiers = RUN.OLD['LENGTHS']
     for rows in (before, after):
+        single_stream(rows)
         RUN.OLD['performance'](rows, tiers, 3)
         RUN.OLD['cache_paths'](rows, quality=False)
     gains = RUN.OLD['comparison'](before, after, tiers)
