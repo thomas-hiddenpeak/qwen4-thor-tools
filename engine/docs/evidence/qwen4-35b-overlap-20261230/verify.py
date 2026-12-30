@@ -22,7 +22,7 @@ OVERLAP = ('ea8e42434e9efe9ef2e2400de548165573ef2ec8',
            '7f4e38780c36aecbfb8cbc9bcdf9e7260780fc5e94465b291a834bc12279d60d')
 RUN = STAGING['HC']['rules']()
 RUN.HERE = HERE
-RUN.PROGRAM.update(overlap=OVERLAP[2], expert=OVERLAP[2])
+RUN.PROGRAM['overlap'] = OVERLAP[2]
 RUN.WORKSPACE['overlap'] = OVERLAP[1]
 RUN.OLD['RUNNER'] = PARENT.OLD['RUNNER']
 
@@ -37,20 +37,51 @@ def single_decision(before, after):
     short = median(r['ttft'] for r in after[:3]) / median(r['ttft'] for r in before[:3])
     long = after[3]['ttft'] / before[3]['ttft']
     require(.95 < short < 1 and .95 < long < 1
-            and after[0]['latency'] > before[0]['latency'], 'expected prefetch stop')
+            and after[0]['latency'] > before[0]['latency']
+            and after[3]['latency'] < before[3]['latency']
+            and JOINT['middle'](after[:3], 'latency') < JOINT['middle'](before[:3], 'latency'),
+            'expected prefetch stop')
     return dict(decision='NO_GO', reductions=[1 - short, 1 - long],
                 decode_gain=gains, first_delta_ms=first_changes(before, after))
 
 
 def combined_decision(before, after, *, pilot):
-    # Preserve the existing joint trial's 5% ordinary decode and both total
-    # latency guards. Check the uncached first tokens in the full run too.
-    result = JOINT['compare'](before, after, pilot=pilot)
-    require(all(item['first_delta_ms'][0] < 0 for item in result.values()),
-            'uncached first token')
     if pilot:
+        result = JOINT['compare'](before, after, pilot=True)
         require(median(r['ttft'] for r in after[:3]) < median(r['ttft'] for r in before[:3]),
                 '1K median first token')
+        return result
+    # Recompute each condition, even if an earlier length already failed.
+    # At 1K none of the requests restored a prefix. Later tiers have two hits.
+    decode = JOINT['QUAD']['pairs'](before, after, TIERS)
+    misses, details = [], {}
+    for n in TIERS:
+        a, b = ([r for r in rows if r['length'] == n] for rows in (before, after))
+        first_ms = first_changes(a, b)
+        totals = [1000 * (y['latency'] - x['latency']) for x, y in zip(a, b, strict=True)]
+        median_gain = 1 - JOINT['middle'](b, 'latency') / JOINT['middle'](a, 'latency')
+        if decode[n] < .05:
+            misses.append((n, 'ordinary decode'))
+        for i in range(3 if n == 1024 else 1):
+            if first_ms[i] >= 0:
+                misses.append((n, f'uncached first token {i+1}'))
+        if totals[0] >= 0:
+            misses.append((n, 'first end-to-end time'))
+        if median_gain <= 0:
+            misses.append((n, 'median end-to-end time'))
+        details[n] = dict(decode_gain=decode[n], first_delta_ms=first_ms,
+                          total_delta_ms=totals, elapsed_reduction=median_gain)
+    return dict(decision='NO_GO' if misses else 'GO', misses=misses, tiers=details)
+
+
+def replay_stop(before, after):
+    result = combined_decision(before, after, pilot=False)
+    # Observed failures are evidence of the stop, never waivers.
+    expected = [(45056, 'uncached first token 1'), (45056, 'first end-to-end time')]
+    require(result['decision'] == 'NO_GO' and result['misses'] == expected
+            and result['tiers'][45056]['first_delta_ms'][0] > 0
+            and result['tiers'][45056]['total_delta_ms'][0] > 0,
+            'recorded five-tier stop')
     return result
 
 
@@ -70,7 +101,6 @@ def command(tag):
         argv += ['-IB', *{
             'numeric-overlap': [f'{ROOT}/check-overlap.py', 'overlap'],
             'validation': [f'{ROOT}/full-overlap.py', OVERLAP[2]],
-            'natural': [f'{ROOT}/natural-overlap.py'],
         }[tag]]
     return [*argv, '--port']
 
@@ -105,7 +135,9 @@ def schedule(stages):
 
 
 def capabilities(records, logs):
-    require(set(records) == set(logs) and len(set(logs.values())) == len(logs),
+    require(set(records) == set(logs) == {
+        'pilot-prefetch', 'pilot-overlap', 'small', 'long', 'performance'
+    } and len(set(logs.values())) == len(logs),
             'startup records')
     for tag, digest in logs.items():
         require(re.fullmatch('[a-f0-9]{64}', digest)
@@ -195,22 +227,8 @@ def validation():
         require(RUN.read(tag)['quota']['peak_bytes'] <= PARENT.read(tag)['quota']['peak_bytes'],
                 'CUDA peak charge')
     before, after = PARENT.http('performance', 'joint'), RUN.http('performance', 'overlap')
-    print('Five-tier comparison', combined_decision(before, after, pilot=False))
+    print('Five-tier comparison', replay_stop(before, after))
     return ordered + after
-
-
-def natural(before, after):
-    PARENT.reference_report(before)
-    RUN.reference_report(after)
-    STAGING['HC']['same_responses'](before['rows'], after['rows'])
-    require(after['server']['quota']['peak_bytes'] <= before['server']['quota']['peak_bytes'],
-            'natural CUDA peak charge')
-    for n in ('1024', '4096', '16384'):
-        a, b = before['q4t'][n], after['q4t'][n]
-        require(b['first_s'] < a['first_s'] and b['elapsed_s'] < a['elapsed_s']
-                and b['decode_tps'] >= 1.05 * a['decode_tps'], 'ordinary natural target')
-    STAGING['plain']()
-    return STAGING['plain_summary'](STAGING['RUN'].read('plain'), after)
 
 
 def check_stop_boundary(folder):
@@ -219,6 +237,7 @@ def check_stop_boundary(folder):
     require({path.name for path in folder.glob('*prefetch*.json')} == {
         'pilot-prefetch.json', 'pilot-prefetch-window.json'
     }, 'unexpected standalone evidence')
+    require(not any(folder.glob('*natural*.json')), 'unexpected natural run after stop')
 
 
 def verify():
@@ -227,14 +246,11 @@ def verify():
     contracts()
     stages.append(('numeric-overlap', 600, []))
     stages.append(('validation', 4800, validation()))
-    stages.append(('natural', 1200, []))
     schedule(stages)
     logs = {tag: RUN.read(tag)['server_log_sha256']
             for tag in ('pilot-prefetch', 'pilot-overlap', 'small', 'long', 'performance')}
-    reference = RUN.read('natural')
-    logs['natural'] = reference['server']['server_log']
     capabilities(RUN.read('capabilities'), logs)
-    print('Plain vLLM targets by length and metric', natural(PARENT.read('natural'), reference))
+    print('NO_GO. Stop before the natural comparison. No reference speed claim.')
 
 
 if __name__ == '__main__':

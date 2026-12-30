@@ -216,7 +216,9 @@ paired workspace. Replay the standalone prefill stop first. Only the
 combination proceeds to 27 projection checks, retrieval and five input
 lengths. Check every uncached first token, the first and median total
 times and a 5% minimum median decode gain at each length. The verifier
-checks that the server actually disabled MTP.
+checks that the server actually disabled MTP. The first 44K request took
+longer to deliver both its first token and its full response. The replay
+must reproduce the stop and reject any subsequent natural-prompt run.
 
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
