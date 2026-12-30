@@ -66,7 +66,8 @@ def reference(row, length, index, frames=False):
             and usage['total_tokens'] == length + 256, 'reference tokens')
     chunks = row['chunks']
     times = [c['elapsed_s'] for c in chunks]
-    require(len(chunks) == row['nonempty_chunks'] >= 2 and all(c['text'] for c in chunks)
+    require(len(chunks) == row['nonempty_chunks'] >= 2
+            and all(isinstance(c.get('text'), str) and c['text'] for c in chunks)
             and times == sorted(times), 'reference chunks')
     values = timing(times[0], times[-1], row['e2e_ms'] / 1000)
     if frames:
@@ -106,7 +107,9 @@ def check_stream(response, started, clock=time.perf_counter, *, frames=False):
         for choice in data['choices']:
             require(choice['index'] == 0 and not reasons, 'unexpected choice')
             delta = choice.get('delta') or {}
-            text = ''.join(delta.get(k) or '' for k in ('content', 'reasoning_content', 'reasoning'))
+            pieces = [delta.get(k) for k in ('content', 'reasoning_content', 'reasoning')]
+            require(all(p is None or isinstance(p, str) for p in pieces), 'invalid output text')
+            text = ''.join(p for p in pieces if p)
             if text:
                 if first is None:
                     first = now

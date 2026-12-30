@@ -101,6 +101,20 @@ class ReferenceSpeed(unittest.TestCase):
             self.assertEqual(timed['reference'].pop(key), value)
         self.assertEqual(timed, legacy)
 
+    def test_reject_nontext_interior_frames(self):
+        for invalid in [True, 1, {}, ['a']]:
+            row = sample()
+            row['chunks'].insert(1, dict(text=invalid, elapsed_s=1.5))
+            row['nonempty_chunks'] += 1
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'reference chunks'):
+                CLIENT['reference'](row, 1024, 2, frames=True)
+            lines = stream()
+            event = json.loads(lines[1][6:])
+            event['choices'][0]['delta']['content'] = invalid
+            lines.insert(1, b'data: ' + json.dumps(event).encode())
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, 'invalid output'):
+                CLIENT['check_stream'](lines, 0, iter(range(1, 9)).__next__, frames=True)
+
     def test_invalid_frame_times_and_multiple_choices(self):
         for times in [[], [1], [1, 3, 2, 4], [1, float('nan'), 2],
                       [1, float('inf')], [0, 2], [True, 2]]:
