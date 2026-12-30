@@ -101,6 +101,8 @@ and checks the `qwen4-35b-a3b` ID on requests and responses. The baseline
 uses plain decoding and resident experts. Only on a matching experimental
 engine, add `--mtp --mtp-k 3` to test a single slot with the full head.
 Check the server counters for actual draft and verification activity.
+For a separate timing diagnostic, also pass `--mode performance --perf-lengths
+1024 --perf-repeats 1 --mtp-phase-timing`. Exclude it from speed comparisons.
 Use references generated with this model. The default
 profile and existing Flash reference files remain unchanged.
 

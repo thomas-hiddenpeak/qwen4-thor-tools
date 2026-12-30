@@ -374,7 +374,15 @@ def main():
                              'deployment acceptance.')
     parser.add_argument('--mtp-k', type=int, default=3,
                         help='MTP speculative steps k (serve default 3)')
+    parser.add_argument('--mtp-phase-timing', action='store_true',
+                        help='Collect draft/verify/extend timing on a single '
+                             '35B MTP3 diagnostic request only')
     args = parser.parse_args()
+    if args.mtp_phase_timing and not (
+            args.qwen4_35b and args.mtp and args.mode == 'performance' and
+            args.perf_lengths == '1024' and args.perf_repeats == 1):
+        parser.error('--mtp-phase-timing requires --qwen4-35b --mtp with '
+                     'one 1024-token performance diagnostic')
     model = args.model_dir.resolve()
     tokenizer = model
     model_id = FLASH
@@ -549,6 +557,8 @@ def main():
             command += ['--moe-hot-list', str(args.moe_hot_list.resolve())]
     if args.request_deadline_ms > 0:
         command += ['--request-deadline-ms', str(args.request_deadline_ms)]
+    if args.mtp_phase_timing:
+        env['Q4T_MTP_TIMING'] = '1'
     effective_q4t = {key: value for key, value in env.items()
                      if key.startswith('Q4T_')}
     hot_identity = None

@@ -183,8 +183,23 @@ class RunnerContractTest(unittest.TestCase):
         self.assertIn('--mtp', server)
         self.assertNotIn('--no-mtp', server)
         self.assertNotIn('--mtp-subset-head', server)
+        self.assertNotIn('Q4T_MTP_TIMING',
+                         self.read('server-command.json')['effective_q4t_environment'])
         cmd, = self.clients
         self.assertEqual(cmd[cmd.index('--model') + 1], 'qwen4-35b-a3b')
+
+    def test_qwen4_timing_limited_to_one_diagnostic(self):
+        self.qwen4_model()
+        for extra in ([], ['--perf-lengths', '1024'], ['--perf-lengths', '1024,4096',
+                                                      '--perf-repeats', '1']):
+            with self.assertRaises(SystemExit):
+                self.invoke('--qwen4-35b', '--mtp', '--mtp-phase-timing', *extra)
+        self.assertFalse(self.servers)
+        self.invoke('--qwen4-35b', '--mtp', '--mtp-phase-timing',
+                    '--perf-lengths', '1024', '--perf-repeats', '1')
+        server = self.read('server-command.json')
+        self.assertEqual(server['effective_q4t_environment']['Q4T_MTP_TIMING'], '1')
+        self.assertEqual(len(self.clients), 1)
 
     def test_qwen4_bad_profile_fails_before_start(self):
         with self.assertRaises(SystemExit):
