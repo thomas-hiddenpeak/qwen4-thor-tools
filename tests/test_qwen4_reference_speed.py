@@ -77,6 +77,57 @@ class ReferenceSpeed(unittest.TestCase):
         self.assertEqual((result['first_s'], result['last_s'], result['elapsed_s']), (1, 2, 6))
         self.assertEqual(result['decode_tps'], 255)
         self.assertEqual(result['completion_tokens'], 256)
+        self.assertNotIn('second_s', result)
+
+    def test_second_frame_excludes_empty_and_terminal_events(self):
+        lines = stream()
+        empty = lines[1].replace(b'"b"', b'""')
+        frames = [lines[0], empty, b': ping', lines[1], *lines[1:]]
+        seconds = [10, 11, 12, 13, 21, 22, 23, 24, 25]
+        out = CLIENT['check_stream'](frames, 9, iter(seconds).__next__, frames=True)
+        self.assertEqual((out['first_s'], out['second_s'], out['first_gap_s'],
+                          out['max_gap_s'], out['last_s']), (1, 4, 3, 8, 12))
+        self.assertEqual(out['chunks'], 3)
+        self.assertEqual(out['decode_tps'], 255 / 11)
+
+    def test_reference_frames_do_not_change_original_metrics(self):
+        row = sample()
+        row['chunks'].insert(1, dict(text='private', elapsed_s=1.25))
+        row['nonempty_chunks'] = 3
+        legacy = CLIENT['reference'](row, 1024, 2)
+        timed = CLIENT['reference'](row, 1024, 2, frames=True)
+        self.assertNotIn('private', json.dumps(timed))
+        for key, value in [('second_s', 1.25), ('first_gap_s', .25), ('max_gap_s', 1.75)]:
+            self.assertEqual(timed['reference'].pop(key), value)
+        self.assertEqual(timed, legacy)
+
+    def test_invalid_frame_times_and_multiple_choices(self):
+        for times in [[], [1], [1, 3, 2, 4], [1, float('nan'), 2],
+                      [1, float('inf')], [0, 2], [True, 2]]:
+            with self.subTest(times=times), self.assertRaises(ValueError):
+                CLIENT['frame_metrics'](times)
+        self.assertEqual(CLIENT['frame_metrics']([1, 1, 2])['first_gap_s'], 0)
+        lines = stream()
+        row = json.loads(lines[0][6:])
+        row['choices'] *= 2
+        lines[0] = b'data: ' + json.dumps(row).encode()
+        with self.assertRaisesRegex(ValueError, 'multiple choices'):
+            CLIENT['check_stream'](lines, 0, iter(range(1, 9)).__next__, frames=True)
+
+    def test_frame_summary_excludes_warmups_and_uses_per_request_gaps(self):
+        rows = []
+        for length in CLIENT['LENGTHS']:
+            for i, pair in enumerate([(1, 99), (2, 99), (1, 11), (10, 13), (12, 12.5)]):
+                data = dict(first_s=pair[0], decode_tps=30, elapsed_s=100,
+                            **CLIENT['frame_metrics'](pair))
+                rows.append(dict(kind='warmup' if i < 2 else 'measure', length=length,
+                                 reference=data, q4t=data))
+        for side in ('reference', 'q4t'):
+            for summary in CLIENT['summary'](rows, side, frames=True).values():
+                self.assertEqual(summary['second_s'], 12.5)
+                self.assertEqual(summary['first_gap_s'], 3)
+                self.assertEqual(summary['max_gap_s'], 3)
+            self.assertNotIn('first_gap_s', CLIENT['summary'](rows, side)['1024'])
 
     def test_truncated_or_ambiguous(self):
         lines = stream()
