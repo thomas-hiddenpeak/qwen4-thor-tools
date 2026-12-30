@@ -251,6 +251,15 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+For the paired projection study, run
+`python3 -IB docs/evidence/qwen4-35b-projection-store-20261231/verify.py`
+in its matching workspace. The offline replay compares ordinary inference
+against both a historical control and a second launch under the same
+GPU lease. It includes the entire cache save in time to first token.
+Add `--check-sources ENGINE_ROOT` to verify the diagnostic sources from
+the engine's Git history. This requires the measured research commit
+`b132887a8951547f133b8780146bb686c13735cb` and the strict baseline.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
