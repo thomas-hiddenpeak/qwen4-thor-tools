@@ -120,6 +120,17 @@ does not infer statistical equivalence or grant deployment approval.
 
 ### Compare the Qwen4 35B reference workload
 
+For a non-speculative reference, run
+`python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`
+against a fresh loopback vLLM instance with speculative decoding disabled.
+Run the server and client inside one exclusive engine GPU lease. Retain the
+effective engine configuration and shutdown evidence separately. This client
+reuses the original requests below, including the 256-token limit and ignored
+EOS. It checks all input IDs before generating, requires one success per
+request and rejects prefix hits and draft activity. It does not save prompts
+or generated text. Compare with ordinary q4t decoding first and keep the
+historical MTP3 series separate. Report expert precision for both systems.
+
 From this repository, run
 `python3 -IB tools/qwen4_reference_speed.py RESULTS summary.json` on local
 vLLM `samples_qwen4_mtp3_kv6_qwen4-chat-v1_{1024,4096,16384}.jsonl` captures.
