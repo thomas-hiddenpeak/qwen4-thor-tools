@@ -160,3 +160,7 @@ class OrdinaryPilots(unittest.TestCase):
             (folder / 'pilot-writecheck.json').unlink()
             with self.assertRaises(ValueError):
                 V['check_scope'](folder)
+
+
+if __name__ == '__main__':
+    unittest.main()
