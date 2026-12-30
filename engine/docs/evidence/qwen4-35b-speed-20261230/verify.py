@@ -55,7 +55,7 @@ def lease(tag, variant, record):
                      '--reference', FIXTURE + '/results.json'])
     else:
         script = 'verify-numeric' if tag.startswith('numeric-') else {
-            'validation': 'full', 'natural': 'natural', 'flash': 'flash'}[tag]
+            'validation': 'full', 'natural': 'natural', 'flash-http': 'flash-http'}[tag]
         args.extend(['python3', '-IB', f'{ROOT}/{script}.py'])
         if tag == 'validation':
             args.append(PROGRAM['expert'])
@@ -249,30 +249,66 @@ def reference_report(data):
                 and (r['entry'] == 'messages' or int(events[1]['prefix']) == r['length'] - 1),
                 'natural prefix')
     require(all(c['request'] in ids and c['error'] == 'none' for c in cache), 'natural cache')
+    release(server)
+    return target
+
+
+def release(server):
     prepared, started, final = server['reservation']
     require([x['event'] for x in server['reservation']] ==
             ['prepared', 'startup_complete', 'finalized']
             and all(x['status'] == 'PASS' and x['plan_sha256'] == prepared['plan_sha256']
                     and x['release_unknown'] == 0 for x in server['reservation'])
             and started['handed_live'] == final['count'] == final['freed'] == final['allocated'] > 0
-            and final['handed_live'] == 0, 'natural reservation')
+            and final['handed_live'] == 0, 'server reservation')
     quota = server['quota']
     require(quota['enabled'] and quota['event'] == 'server_destroyed' and not quota['poisoned']
             and all(quota[k] == 0 for k in ('entries', 'charged_bytes', 'pending_bytes',
                                             'live_bytes', 'unknown_bytes', 'contract_failures',
-                                            'backend_failures')), 'natural quota')
-    return target
+                                            'backend_failures')), 'server quota')
+
+
+def flash_regression(abort, driver, flash):
+    # The direct CLI never completed. Only the separately leased raw Chat
+    # request can qualify the ten-group kernels after sorted reservations.
+    n = abort['nvml_session']
+    require(abort['status'] == 'ENV_ABORT' and abort['child_returncode'] != 0
+            and abort['compute_backend'] == 'nvml' and abort['performance_acceptance'] is False
+            and abort['command'][4:-2] == ['python3', '-IB', f'{ROOT}/flash.py']
+            and n['status'] == 'ABORTED' and n['worker_reaped'] is True
+            and n['completed_queries'] == 48 and n['queries'] == abort['retained_samples'] == 49
+            and abort['last']['status'] == 'TIMEOUT' and abort['last']['seconds'] >= 5
+            and abort['last']['pids'] is None and abort['previous']['status'] == 'OK',
+            'preserved Flash environment abort')
+    require(driver['status'] == 'COMMAND_FAILED' and driver['child_returncode'] == 1
+            and driver['command'][4:-2] == ['python3', '-IB', f'{ROOT}/flash-serve.py']
+            and driver['server_log_bytes'] == 0 and driver['nvml_session']['status'] == 'OK'
+            and driver['nvml_session']['worker_reaped'] is True
+            and len(driver['samples']) == driver['retained_samples'] == 3
+            and all(s['pids'] == [] and s['status'] == 'OK' for s in driver['samples'])
+            and driver['error'] == "AttributeError: 'function' object has no attribute 'client'",
+            'preserved pre-request driver failure')
+    release(flash)
+    require(flash['binary'] == PROGRAM['expert'] and flash['exit'] == 0
+            and flash['reservation'][-1]['strategy'] == 'stable_descending_bytes'
+            and flash['request'] == dict(model='qwen3.8-flash-next', prompt='The capital of France is',
+                                         max_tokens=2, temperature=0, stream=False)
+            and flash['options'] == ['--no-mtp', '--max-seq', '1', '--max-prefill', '512',
+                                     '--max-len', '4096', '--max-tokens', '2',
+                                     '--startup-plan', 'required']
+            and flash['usage']['prompt_tokens'] == 5 and flash['usage']['completion_tokens'] == 2
+            and flash['finish'] == 'length' and flash['answer'] == ' Paris.'
+            and len(flash['groups']) == 2
+            and all(f'groups=10 N={n} K={k} mode=per-row' in line
+                    for line, (n, k) in zip(flash['groups'], [(1280, 2560), (2560, 640)])),
+            'Flash regression')
 
 
 def verify():
     pilots()
-    for tag in ('validation', 'flash', 'natural'):
+    for tag in ('validation', 'flash-http', 'natural'):
         lease(tag, 'expert', read(tag + '-lease'))
-    flash = read('flash')
-    require(flash['answer'] == ' Paris.' and len(flash['groups']) == 2
-            and all(f'groups=10 N={n} K={k} mode=per-row' in line
-                    for line, (n, k) in zip(flash['groups'], [(1280, 2560), (2560, 640)])),
-            'Flash regression')
+    flash_regression(read('flash-abort'), read('flash-driver-failure'), read('flash'))
     quality = OLD['read']('quality')
     for tag, parent, manifest in [('small', 'short2', quality[:9]), ('long', 'long1', quality[9:])]:
         current = http(tag, 'expert')

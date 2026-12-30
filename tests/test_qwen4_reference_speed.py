@@ -105,6 +105,26 @@ class ReferenceSpeed(unittest.TestCase):
         with self.assertRaises(ValueError):
             CHECK['check_preflight'](CHECK['CLIENT_SHA'], [row])
 
+    def test_flash_abort_cannot_become_a_pass(self):
+        with self.assertRaisesRegex(ValueError, 'preserved Flash environment abort'):
+            CHECK['flash_regression'](dict(status='COMPLETED', nvml_session={}), {}, {})
+
+    def test_release_requires_a_drained_quota(self):
+        events = [dict(event=event, status='PASS', plan_sha256='a' * 64, release_unknown=0,
+                       count=16, allocated=16, handed_live=16 if event == 'startup_complete' else 0,
+                       freed=16 if event == 'finalized' else 0)
+                  for event in ('prepared', 'startup_complete', 'finalized')]
+        quota = dict(event='server_destroyed', enabled=True, poisoned=False, entries=0,
+                     charged_bytes=0, pending_bytes=0, live_bytes=0, unknown_bytes=0,
+                     contract_failures=0, backend_failures=0)
+        server = dict(reservation=events, quota=quota)
+        CHECK['release'](server)
+        with self.assertRaisesRegex(ValueError, 'server quota'):
+            CHECK['release'](dict(server, quota=dict(quota, unknown_bytes=8)))
+        events[-1]['freed'] = 15
+        with self.assertRaisesRegex(ValueError, 'server reservation'):
+            CHECK['release'](server)
+
 
 if __name__ == '__main__':
     unittest.main()
