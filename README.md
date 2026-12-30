@@ -146,6 +146,14 @@ captures, the per-tier comparison and the output hashes for the original
 15 natural prompts. It also distinguishes the previous 61 host checks
 from three skipped Flash file checks.
 
+For the ordered prefill study, run
+`python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
+matching paired workspace. The replay checks the stopped lookahead trial,
+the four-value reads, the direct numeric comparisons and the original
+61 host checks. It compares the first uncached request at every length
+separately from cache hits and reports the same-device vLLM result separately
+from the improvement over the previous engine.
+
 ### Verify Flash NVFP4 compatibility
 
 In the paired workspace for [engine #1719](https://github.com/thomas-hiddenpeak/qwen4-thor/issues/1719),
