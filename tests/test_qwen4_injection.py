@@ -12,6 +12,16 @@ series = runpy.run_path(str(ROOT / 'tests/test_qwen4_staging.py'))['series']
 
 
 class OrderedHC(unittest.TestCase):
+    def test_historical_pilots_stay_independent_after_failure(self):
+        with patch.object(V['RUN'], 'read', return_value={
+                'lease': {'external_lease': True, 'lock_path': 'gpu-exclusive.lock'}}):
+            with self.assertRaisesRegex(ValueError, 'pilot lock'):
+                V['pilot']()
+        previous = V['STAGING']
+        self.assertEqual(list(previous['SOURCE']), ['fixedrow', 'slots', 'stage'])
+        self.assertNotIn('inject', previous['RUN'].PROGRAM)
+        self.assertNotIn('inject', previous['RUN'].WORKSPACE)
+
     def test_lease_worker_and_driver_must_match(self):
         home = f"{V['ROOT']}/inject/.q4t-work/validation/isolated-home"
         cmd = ['env', f'HOME={home}', f'XDG_CACHE_HOME={home}/.cache',
@@ -57,6 +67,10 @@ class OrderedHC(unittest.TestCase):
             V['compare'](a, b)
         with self.assertRaises(ValueError):
             V['compare'](a[:6], b[:6])
+        b[:3] = series(.9, 10.01)[:3]
+        with self.assertRaisesRegex(ValueError, 'ordinary decode'):
+            V['compare'](a[:6], b[:6], pilot=True)
+        b[:3] = series(.9, 10)[:3]
         b[3:6] = series(.9, 9.99)[3:6]
         with self.assertRaisesRegex(ValueError, 'ordinary decode'):
             V['compare'](a[:6], b[:6], pilot=True)

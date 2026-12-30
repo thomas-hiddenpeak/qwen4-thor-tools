@@ -4,7 +4,8 @@ import re
 import runpy
 
 HERE = Path(__file__).resolve().parent
-STAGING = runpy.run_path(str(HERE.parent / 'qwen4-35b-staging-20261230/verify.py'))
+STAGING_PATH = HERE.parent / 'qwen4-35b-staging-20261230/verify.py'
+STAGING = runpy.run_path(str(STAGING_PATH))
 QUAD = STAGING['QUAD']
 PARENT = STAGING['PARENT']
 RUN = STAGING['HC']['rules']()
@@ -17,11 +18,7 @@ WORKSPACE = 'addc7d5b9cf450036f31a0c4d9f5f9b40924a63e'
 CAPTURE = 'ee8bdb69d77e9a7bd3104a88473dfee6a7e8ff01392d1d0e9837f6ff86bb56a5'
 QSA = 'dea6b864e9fc4f5f8bc046021e90db27c377058aedcfdbf1d1e2d557559cdd76'
 
-# Bind the pilot to a new key in a private instance of the staging checks.
-# Existing records and the previous natural reference keep their own pins.
-STAGING['SOURCE']['inject'] = 'a0057709145349dd362b097fd3e11e55dd04d88e'
-STAGING['RUN'].PROGRAM['inject'] = PROGRAM
-STAGING['RUN'].WORKSPACE['inject'] = WORKSPACE
+SOURCE = 'a0057709145349dd362b097fd3e11e55dd04d88e'
 RUN.HERE = HERE
 RUN.PROGRAM.update(inject=PROGRAM, expert=PROGRAM)
 RUN.WORKSPACE['inject'] = WORKSPACE
@@ -62,6 +59,8 @@ def compare(before, after, *, pilot=False):
         require(b[0]['ttft'] <= .95 * a[0]['ttft'], 'uncached first token')
         require(b[0]['latency'] < a[0]['latency']
                 and middle(b, 'latency') < middle(a, 'latency'), 'end-to-end time')
+        # Protect decode in the short pilot. The 2% target applies to its
+        # 4K tier and to every length in the complete performance run.
         require(decode[n] >= (0 if pilot and n == 1024 else .02), 'ordinary decode')
         result[n] = dict(first_reduction=1 - b[0]['ttft'] / a[0]['ttft'],
                          decode_gain=decode[n],
@@ -70,10 +69,16 @@ def compare(before, after, *, pilot=False):
 
 
 def pilot():
+    # The historical pilots() enumerates SOURCE and expects exactly three
+    # variants, so create a disposable rule set for this fourth pilot.
+    rules = runpy.run_path(str(STAGING_PATH))
+    rules['SOURCE']['inject'] = SOURCE
+    rules['RUN'].PROGRAM['inject'] = PROGRAM
+    rules['RUN'].WORKSPACE['inject'] = WORKSPACE
     data = RUN.read('pilot-inject')
     require(data['lease']['external_lease'] is False
             and data['lease']['lock_path'] == 'gpu-exclusive.lock', 'pilot lock')
-    rows = STAGING['pilot_http']('inject', data)
+    rows = rules['pilot_http']('inject', data)
     return compare(PARENT.http('performance', 'quad')[:6], rows, pilot=True)
 
 
