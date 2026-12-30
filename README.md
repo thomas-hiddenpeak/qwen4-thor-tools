@@ -164,6 +164,13 @@ captures, the per-tier comparison and the output hashes for the original
 15 natural prompts. It also distinguishes the previous 61 host checks
 from three skipped Flash file checks.
 
+For the subsequent non-speculative staging study, run
+`python3 -IB docs/evidence/qwen4-35b-staging-20261230/verify.py` in its
+paired workspace. It checks the standalone and combined pilots separately,
+the sparse attention and model comparisons, and the five-tier rejection.
+A successful replay confirms the recorded decision. Compare the qualified
+engine with the plain vLLM series separately from this experiment.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
