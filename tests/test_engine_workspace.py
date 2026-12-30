@@ -49,7 +49,8 @@ class Workspace(unittest.TestCase):
             return workspace.compose(self.engine, head, ROOT, self.ref, self.members)
 
     def test_qualification_preserves_original_and_comparison(self):
-        self.assertEqual(len(self.members), 7300)
+        self.assertEqual(len(self.members), 7301)
+        self.assertIn('docs/evidence/qwen4-35b-prefix-reserve-20261231/verify.py', self.members)
         self.assertIn('docs/evidence/qwen4-35b-vocab-20261231/verify.py', self.members)
         self.assertIn('docs/evidence/qwen4-35b-projection-band-20261231/verify.py', self.members)
         self.assertIn('docs/evidence/qwen4-35b-row-lead-20261231/verify.py', self.members)
