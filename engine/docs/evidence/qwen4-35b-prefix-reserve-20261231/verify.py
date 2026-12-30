@@ -255,7 +255,8 @@ def accounted(rows, markers):
             match = re.fullmatch(r'\[35b\] shared_prefix_reserve requested=(\d+) '
                                  r'allocated=(\d+) span=0', message)
             require(match is not None and int(match[1]) == size and int(match[2]) % 512 == 0
-                    and size <= int(match[2]) <= (8 << 30) - previous, 'anonymous extent or EOF')
+                    and size <= int(match[2]) == charged - previous,
+                    'anonymous extent, disk charge or EOF')
             seen.append(message)
         previous = charged
     require(markers == seen, 'extra or missing reservation')

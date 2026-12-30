@@ -69,7 +69,8 @@ class PrefixReserve(unittest.TestCase):
             with patch.dict(rows[0]['cache'][0], disk_bytes=amount), self.assertRaises(ValueError):
                 V['accounted'](rows, [V['RESERVED']])
         for lines in ([], [V['RESERVED']] * 2, [V['RESERVED'].replace('span=0', 'span=1')],
-                      [V['RESERVED'].replace('1131884544', '0')]):
+                      [V['RESERVED'].replace('1131884544', '0')],
+                      [V['RESERVED'].replace('1131884544', '4294967296')]):
             with self.assertRaises(ValueError):
                 V['accounted'](rows, lines)
         with self.assertRaises(ValueError):
