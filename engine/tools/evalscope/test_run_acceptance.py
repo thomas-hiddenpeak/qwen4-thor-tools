@@ -230,6 +230,33 @@ class RunnerContractTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'phase record'):
             runner.mtp3_activity(log + '[mtp-timing] invalid\n', rows, timed=True)
 
+    def test_mtp_coverage_cannot_reuse_a_previous_case(self):
+        first = '[mtp-accept] request=a draft_counts=0,0,0,63\n'
+        second = first.replace('=a ', '=b ')
+        a = [dict(response_id='a', actual_output=256)]
+        b = [dict(response_id='b', actual_output=256)]
+        previous = runner.mtp3_activity(first, a)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(first, a, previous=previous)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(first + second, a)
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity(second, b, previous=previous)
+        self.assertEqual(list(runner.mtp3_activity(first + second, b, previous=previous)), ['b'])
+        with self.assertRaises(RuntimeError):
+            runner.mtp3_activity('[mtp-accept] request=a draft_counts=255,0,0,0\n', a)
+        timing = '[mtp-timing] B=1 draft=2.1 verify=8.0 extend+accept=0.4 ms (k=3 a=[{}]) suffix=0\n'
+        log = '[mtp-accept] request=a draft_counts=1,0,0,1\n'
+        short = [dict(response_id='a', actual_output=6)]
+        with self.assertRaisesRegex(RuntimeError, 'final MTP step'):
+            runner.mtp3_activity(log + timing.format(3) + timing.format(0), short, True)
+        runner.mtp3_activity(log + timing.format(0) + timing.format(3), short, True)
+        malformed = timing.format(3).rstrip() + ' gpu[ draft=0.1 ]\n'
+        with self.assertRaisesRegex(RuntimeError, 'phase record'):
+            runner.mtp3_activity(log + timing.format(0) + malformed, short, True)
+        full = timing.format(3).rstrip() + ' gpu[ draft=0.1 verify=8.0 extend=1.2 ]\n'
+        runner.mtp3_activity(log + timing.format(0) + full, short, True)
+
     def test_qwen4_bad_profile_fails_before_start(self):
         with self.assertRaises(SystemExit):
             self.invoke('--qwen4-35b')

@@ -309,7 +309,7 @@ def run_case(out, case, inputs, count, minimum, maximum, tokens, streaming,
     return parsed
 
 
-def mtp3_activity(log, responses, timed=False):
+def mtp3_activity(log, responses, timed=False, previous=None):
     """Require real K=3 steps for every 35B performance response."""
     counts = {}
     for line in log.splitlines():
@@ -319,6 +319,9 @@ def mtp3_activity(log, responses, timed=False):
         if not match or match[1] in counts:
             raise RuntimeError('malformed or duplicate MTP histogram')
         counts[match[1]] = list(map(int, match[2].split(',')))
+    for rid, record in (previous or {}).items():
+        if counts.pop(rid, None) != record['draft_counts']:
+            raise RuntimeError('missing or changed prior MTP histogram')
     rows = {}
     for response in responses:
         rid = response['response_id']
@@ -328,21 +331,31 @@ def mtp3_activity(log, responses, timed=False):
         committed = sum((i + 1) * n for i, n in enumerate(histogram))
         tail = response['actual_output'] - committed
         # MtpGenerationStepFits leaves one pending token and at most k more.
-        if not committed or not 1 <= tail <= 4:
+        # At the last dispatch the committed batch plus its tail must have
+        # had room for all four positions and the next pending token.
+        if not 1 <= tail <= 4 or not any(histogram[4 - tail:]):
             raise RuntimeError('MTP steps do not cover the performance response')
         rows[rid] = {'draft_counts': histogram, 'plain_tail': tail}
+    if not rows or rows.keys() != counts.keys():
+        raise RuntimeError('unmatched MTP histogram')
     if timed:
         hist = [0] * 4
+        last = None
         for line in log.splitlines():
             if not line.startswith('[mtp-timing]'):
                 continue
-            match = re.match(r'\[mtp-timing\] B=1 draft=(\d+\.\d) verify=(\d+\.\d) '
-                             r'extend\+accept=(\d+\.\d) ms \(k=3 a=\[([0-3])\]\) suffix=0(?: |$)', line)
-            if not match or not all(math.isfinite(float(v)) for v in match.groups()[:3]):
+            match = re.fullmatch(
+                r'\[mtp-timing\] B=1 draft=(\d+\.\d) verify=(\d+\.\d) '
+                r'extend\+accept=(\d+\.\d) ms \(k=3 a=\[([0-3])\]\) suffix=0'
+                r'(?: gpu\[ draft=(\d+\.\d) verify=(\d+\.\d) extend=(\d+\.\d) \])?', line)
+            if not match or not all(math.isfinite(float(v)) for v in match.groups() if v):
                 raise RuntimeError('invalid MTP phase record')
-            hist[int(match[4])] += 1
+            last = int(match[4])
+            hist[last] += 1
         if len(rows) != 1 or list(counts.values()) != [hist]:
             raise RuntimeError('MTP phase counts disagree with the acceptance histogram')
+        if last is None or last + next(iter(rows.values()))['plain_tail'] < 4:
+            raise RuntimeError('impossible final MTP step')
     return rows
 
 
@@ -640,6 +653,7 @@ def main():
             event(out, 'server_ready', pid=server.pid, capacity=capacity)
             if not capacity['matches_requested']:
                 raise RuntimeError('effective server capacity is missing or differs from requested capacity')
+            previous_mtp = {}
             for case, inputs, count, minimum, maximum, tokens, streaming in cases:
                 (out / 'memory-phase.txt').write_text(f'requests:{case.name}\n')
                 case.mkdir()
@@ -656,7 +670,9 @@ def main():
                     raise RuntimeError('actual request exceeds effective capacity')
                 if args.mode == 'performance' and args.qwen4_35b and args.mtp:
                     activity = mtp3_activity((out / 'server.log').read_text(),
-                                             parsed, args.mtp_phase_timing)
+                                             parsed, args.mtp_phase_timing,
+                                             previous_mtp)
+                    previous_mtp.update(activity)
                     save(case / 'mtp-activity.json', activity)
                 if args.mode == 'quality':
                     expected = {r['prompt_sha256']: r for r in manifest}
