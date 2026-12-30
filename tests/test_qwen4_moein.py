@@ -1,10 +1,9 @@
 """Exercise the plain router/shared projection decision with synthetic inputs."""
-from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
 import runpy
+import tempfile
 import unittest
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 V = runpy.run_path(str(ROOT / 'engine/docs/evidence/qwen4-35b-moein-20261230/verify.py'))
@@ -49,7 +48,7 @@ class MoeInputs(unittest.TestCase):
     def test_each_stage_runs_once_in_order_within_its_budget(self):
         windows, receipts = {}, {}
         for i, (tag, limit) in enumerate((('pilot', 520), ('numeric-moein', 600),
-                                           ('validation', 4800), ('natural', 1200))):
+                                           ('validation', 4800))):
             start = 1 + 6000 * i
             end = start + limit
             windows[tag] = [dict(event='lease_acquired', pid=i + 1, monotonic=start),
@@ -74,7 +73,7 @@ class MoeInputs(unittest.TestCase):
     def test_live_capabilities_must_match_their_own_logs(self):
         lines = ['[q4t][capabilities] requested=text-greedy mtp=0 media=0 max_seq=1',
                  '[q4t][capabilities] effective mtp=0 media_allowed=0 vision_loaded=0 max_seq=1']
-        tags = ('pilot-moein', 'small', 'long', 'performance', 'natural')
+        tags = ('pilot-moein', 'small', 'long', 'performance')
         logs = {tag: f'{i:064x}' for i, tag in enumerate(tags)}
         records = {k: dict(server_log_sha256=v, lines=lines) for k, v in logs.items()}
         V['capabilities'](records, logs)
@@ -84,7 +83,7 @@ class MoeInputs(unittest.TestCase):
             with self.assertRaises(ValueError):
                 V['capabilities'](bad, logs)
         with self.assertRaises(ValueError):
-            V['capabilities'](records, dict(logs, natural=logs['small']))
+            V['capabilities'](records, dict(logs, long=logs['small']))
 
     def test_do_not_hide_first_token_changes(self):
         a, b = series(1, 10), series(.99, 9.7)
@@ -111,19 +110,32 @@ class MoeInputs(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'first request'):
             V['compare'](a, b)
 
-    def test_report_stop_before_opening_absent_natural_evidence(self):
+    def test_audit_requires_the_exact_misses_and_cannot_qualify_them(self):
         a, b = series(1, 10), series(.9, 9.4)
-        b[12] = series(1.7, 9.4)[12]
-        steps = []
-        with patch.dict(V['verify'].__globals__,
-                        pilot=lambda: steps.append('pilot'),
-                        contracts=lambda: steps.append('contracts'),
-                        validation=lambda: V['compare'](a, b)), \
-                patch.object(V['RUN'], 'read', side_effect=FileNotFoundError), \
-                patch('builtins.print'):
-            with self.assertRaisesRegex(ValueError, 'first request'):
-                V['verify']()
-            self.assertEqual(steps, ['pilot', 'contracts'])
+        with self.assertRaisesRegex(ValueError, 'recorded first request'):
+            V['replay_stop'](a, b)
+        for i in [9, 12]:
+            b[i] = series(1.7, 9.4)[i]
+        result = V['replay_stop'](a, b)
+        self.assertEqual(result['decision'], 'NO_GO')
+        self.assertEqual(result['missed_first'], [45056, 204800])
+        with self.assertRaisesRegex(ValueError, 'first request'):
+            V['compare'](a, b)
+        for i in [0, *[9, 12]]:
+            bad = deepcopy(b)
+            bad[i] = series(1.7 if i == 0 else .9, 9.4)[i]
+            with self.assertRaisesRegex(ValueError, 'recorded first request'):
+                V['replay_stop'](a, bad)
+
+    def test_post_stop_natural_files_are_unexpected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            V['check_stop_boundary'](folder)
+            for name in ('natural.json', 'natural-window.json', 'natural-lease.json'):
+                (folder / name).write_text('{}')
+                with self.assertRaisesRegex(ValueError, 'unexpected natural'):
+                    V['check_stop_boundary'](folder)
+                (folder / name).unlink()
 
     def test_median_and_identities_cannot_drift(self):
         a, b = series(1, 10), series(.99, 9.4)
@@ -157,32 +169,6 @@ class MoeInputs(unittest.TestCase):
         inputs['comparison']['decode_l2'] = .150001
         with self.assertRaises(ValueError):
             V['numeric'](obs, parent, qsa)
-
-    def test_natural_gains_and_external_comparison_are_independent(self):
-        rows = [dict(entry='prompt', input_sha256=str(i), q4t=dict(output_sha256='e' * 64))
-                for i in range(15)]
-        a, b = [dict(rows=deepcopy(rows), server=dict(quota=dict(peak_bytes=42)),
-                     q4t={n: dict(first_s=t, elapsed_s=e, decode_tps=d)
-                          for n in ('1024', '4096', '16384')})
-                for t, e, d in ((1, 11, 25), (1.01, 10.85, 25.5))]
-        with ExitStack() as stack:
-            for program in (V['PARENT'], V['RUN']):
-                stack.enter_context(patch.object(program, 'reference_report', return_value=True))
-            stack.enter_context(patch.object(V['STAGING']['RUN'], 'read', return_value='plain'))
-            stack.enter_context(patch.dict(V['STAGING'], plain=lambda: None,
-                                           plain_summary=lambda r, p: (r, p is b)))
-            first, reference = V['natural'](a, b)
-            self.assertEqual(reference, ('plain', True))
-            self.assertTrue(all(round(value) == 10 for value in first.values()))
-            for n in a['q4t']:
-                for k in ('elapsed_s', 'decode_tps'):
-                    bad = deepcopy(b)
-                    bad['q4t'][n][k] = a['q4t'][n][k]
-                    with self.assertRaisesRegex(ValueError, 'ordinary natural'):
-                        V['natural'](a, bad)
-            b['rows'][1]['q4t']['output_sha256'] = 'c' * 64
-            with self.assertRaisesRegex(ValueError, 'identity'):
-                V['natural'](a, b)
 
 
 if __name__ == '__main__':

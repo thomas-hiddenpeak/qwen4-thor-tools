@@ -1,4 +1,4 @@
-"""Replay the ordinary 35B router and shared expert projection measurements."""
+"""Audit the stopped single-row MoE study. A valid record is still NO_GO."""
 import math
 from pathlib import Path
 import re
@@ -47,7 +47,6 @@ def lease(tag, *, pilot=None):
         args += ['-IB', *{
             'numeric-moein': [f'{ROOT}/check-moein.py', 'moein'],
             'validation': [f'{ROOT}/full-moein.py', PROGRAM],
-            'natural': [f'{ROOT}/natural-moein.py'],
         }[tag]]
     cmd = record['command']
     n = record['nvml_session']
@@ -67,7 +66,7 @@ def lease(tag, *, pilot=None):
 
 def schedule(windows, records):
     """Each measured stage must finish before the next lease is acquired."""
-    limits = {'pilot': 520, 'numeric-moein': 600, 'validation': 4800, 'natural': 1200}
+    limits = {'pilot': 520, 'numeric-moein': 600, 'validation': 4800}
     require(windows.keys() == records.keys() == limits.keys(), 'lease stages')
     previous = 0
     for name, limit in limits.items():
@@ -162,32 +161,28 @@ def validation():
     rows = RUN.http('performance', 'moein')
     check_window(RUN.read('validation-window'), RUN.read('validation-lease'), 4800,
                  ordered + rows)
-    return compare(PARENT.http('performance', 'joint'), rows)
+    return replay_stop(PARENT.http('performance', 'joint'), rows)
 
 
-def natural(before, after):
-    PARENT.reference_report(before)
-    RUN.reference_report(after)
-    STAGING['HC']['same_responses'](before['rows'], after['rows'])
-    require(before['server']['quota']['peak_bytes'] == after['server']['quota']['peak_bytes'],
-            'natural CUDA peak charge')
-    for n in ('1024', '4096', '16384'):
-        a, b = before['q4t'][n], after['q4t'][n]
-        require(0 < b['first_s'] < b['elapsed_s'] and b['elapsed_s'] < a['elapsed_s']
-                and b['decode_tps'] >= 1.02 * a['decode_tps'], 'ordinary natural target')
-    first = {n: 1000 * (after['q4t'][n]['first_s'] - before['q4t'][n]['first_s'])
-             for n in before['q4t']}
-    # Replay the separately captured no-MTP configuration and its counters.
-    # The embedded historical MTP3 timings are never used for this decision.
-    STAGING['plain']()
-    return first, STAGING['plain_summary'](STAGING['RUN'].read('plain'), after)
+# These are observed misses, never permissions to pass a slow request.
+MISSES = [45056, 204800]
+
+
+def replay_stop(before, after):
+    result = JOINT['GDN']['compare'](before, after)
+    slower = [i for i, (a, b) in enumerate(zip(before, after, strict=True))
+              if b['latency'] >= a['latency']]
+    require(result['decision'] == 'NO_GO' and result['missed_first'] == MISSES
+            and all(result['tiers'][n]['first_elapsed_delta'] > 0 for n in MISSES)
+            and slower == [9, 12], 'recorded first request stop')
+    return result
 
 
 def capabilities(records, logs):
     """Match the exported startup lines to each run's server log digest."""
     require(set(records) == set(logs) == {
-        'pilot-moein', 'small', 'long', 'performance', 'natural'
-    } and len(set(logs.values())) == 5, 'startup records')
+        'pilot-moein', 'small', 'long', 'performance'
+    } and len(set(logs.values())) == 4, 'startup records')
     for tag, digest in logs.items():
         require(re.fullmatch('[a-f0-9]{64}', digest)
                 and records[tag]['server_log_sha256'] == digest
@@ -197,24 +192,25 @@ def capabilities(records, logs):
                 ], 'effective non-speculative mode')
 
 
+def check_stop_boundary(folder):
+    require(not any(folder.glob('natural*.json')), 'unexpected natural run after stop')
+
+
 def verify():
-    # A failed five-tier decision ends the study before natural requests
-    # exist. Report that decision before loading any later-stage evidence.
-    print('Two-tier HTTP pilot', pilot())
-    contracts()
-    print('Five-tier comparison with the joint build', validation())
     records = {'pilot': RUN.read('pilot-moein')['lease']}
-    for tag in ('numeric-moein', 'validation', 'natural'):
+    for tag in ('numeric-moein', 'validation'):
         records[tag] = RUN.read(tag + '-lease')
     schedule({tag: RUN.read(tag + '-window') for tag in records}, records)
     logs = {tag: RUN.read(tag)['server_log_sha256']
             for tag in ('pilot-moein', 'small', 'long', 'performance')}
-    logs['natural'] = RUN.read('natural')['server']['server_log']
     capabilities(RUN.read('capabilities'), logs)
-    lease('natural')
-    first, matched = natural(PARENT.read('natural'), RUN.read('natural'))
-    print('Natural first-token changes in ms for separate review', first)
-    print('Matched plain vLLM by length and metric', matched)
+    print('Two-tier HTTP pilot', pilot())
+    contracts()
+    result = validation()
+    print('Five-tier decision', result)
+    check_stop_boundary(HERE)
+    print('NO_GO. The first request took longer at', result['missed_first'])
+    return result
 
 
 if __name__ == '__main__':
