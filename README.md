@@ -200,6 +200,14 @@ from the median, requires a 5% median decode gain at each length and
 checks all 23 projection cases. It keeps comparisons with plain vLLM
 separate from the decision against the parent.
 
+For the single-token router and shared expert projections, run
+`python3 -IB docs/evidence/qwen4-35b-moein-20261230/verify.py` in the
+paired workspace. Compare with the joint build above. The single-token
+study requires at least 2% faster median decode at each length, shorter
+first and median end-to-end times and all 24 projection checks. Review
+the reported first-token changes separately, including prefix hits.
+Reference ratios use vLLM with speculation disabled.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
