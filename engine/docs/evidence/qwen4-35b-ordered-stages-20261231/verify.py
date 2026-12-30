@@ -69,6 +69,7 @@ def ordinary(variant, data, info):
             and '--no-mtp' in data['server']['argv']
             and not data['server']['effective_q4t_environment']
             and not data['server']['removed_environment'], 'non-speculative program or vocabulary')
+    accounted(data['rows'])
     for row in data['rows']:
         require(sum(ev['ms'] for ev in row['cache']) < 1000 * row['ttft'], 'cache beyond TTFT')
 
@@ -302,7 +303,6 @@ def validation(previous, ids):
                 and data['results_sha256'] != parent['results_sha256'], 'validation conditions')
         before = RUN.http(tag, 'balance')
         after = CANDIDATE.http(tag, 'rowhead')
-        accounted(after)
         require([r['output_sha256'] for r in before] == [r['output_sha256'] for r in after],
                 'validation outputs')
         if tasks is not None:

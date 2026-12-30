@@ -40,11 +40,15 @@ class OrderedStages(unittest.TestCase):
                           '[q4t][capabilities] effective mtp=0 media_allowed=0 vision_loaded=0 max_seq=1'],
                    preallocated=[], storage=[V['PRIOR']['STORAGE'] + '0'])
         server = dict(argv=['--no-mtp'], removed_environment={}, effective_q4t_environment={})
-        rows = [dict(cache=[dict(ms=100), dict(ms=899)], ttft=1)]
+        save = dict(event='save', prefix=4074, ms=899, disk_bytes=161087488)
+        rows = [dict(cache=[dict(event='restore', ms=100), save], ttft=1)]
         data = dict(server_log_sha256='sha', binary=program, workspace=workspace, server=server, rows=rows)
         V['ordinary'](name, data, log)
+        with patch.dict(save, disk_bytes=(8 << 30) + 512), self.assertRaises(ValueError):
+            V['ordinary'](name, data, log)
         for key, value in (('source', ''), ('workspace', ''), ('server_log_sha256', 'different'),
-                           ('preallocated', ['reserved']), ('preallocated', None), ('storage', [V['PRIOR']['STORAGE'] + '1']),
+                           ('preallocated', ['reserved']), ('preallocated', None),
+                           ('storage', [V['PRIOR']['STORAGE'] + '1']),
                            ('projections', [])):
             with patch.dict(log, {key: value}), self.assertRaises(ValueError):
                 V['ordinary'](name, data, log)
