@@ -35,7 +35,15 @@ def timing(first, last, elapsed):
                 decode_tps=255 / (last - first))
 
 
-def reference(row, length, index):
+def frame_metrics(times):
+    require(len(times) >= 2 and all(type(t) in (int, float) and 0 < t < math.inf
+                                   for t in times)
+            and all(b >= a for a, b in zip(times, times[1:])), 'invalid frame clock')
+    return dict(second_s=times[1], first_gap_s=times[1] - times[0],
+                max_gap_s=max(b - a for a, b in zip(times, times[1:])))
+
+
+def reference(row, length, index, frames=False):
     kind = 'warmup' if index < 2 else 'measure'
     ids = row['input_ids']
     request = dict(SAMPLING, add_generation_prompt=True, add_special_tokens=False,
@@ -58,9 +66,12 @@ def reference(row, length, index):
             and usage['total_tokens'] == length + 256, 'reference tokens')
     chunks = row['chunks']
     times = [c['elapsed_s'] for c in chunks]
-    require(len(chunks) == row['nonempty_chunks'] >= 2 and all(c['text'] for c in chunks)
+    require(len(chunks) == row['nonempty_chunks'] >= 2
+            and all(isinstance(c.get('text'), str) and c['text'] for c in chunks)
             and times == sorted(times), 'reference chunks')
     values = timing(times[0], times[-1], row['e2e_ms'] / 1000)
+    if frames:
+        values.update(frame_metrics(times))
     require(math.isclose(times[0] * 1000, row['client_ttft_ms'], rel_tol=1e-12)
             and math.isclose(values['decode_tps'], row['decode_tok_s'], rel_tol=1e-12),
             'reference metrics')
@@ -69,10 +80,11 @@ def reference(row, length, index):
                 proposed=row['spec_proposed'], reference=values)
 
 
-def check_stream(response, started, clock=time.perf_counter):
+def check_stream(response, started, clock=time.perf_counter, *, frames=False):
     usage = first = last = request_id = None
     digest = hashlib.sha256()
     reasons = []
+    arrivals = []
     count = 0
     for line in response:
         now = clock()
@@ -90,14 +102,20 @@ def check_stream(response, started, clock=time.perf_counter):
         if data.get('usage'):
             require(usage is None, 'multiple usage records')
             usage = data['usage']
+        if frames:
+            require(len(data['choices']) <= 1, 'multiple choices in one frame')
         for choice in data['choices']:
             require(choice['index'] == 0 and not reasons, 'unexpected choice')
             delta = choice.get('delta') or {}
-            text = ''.join(delta.get(k) or '' for k in ('content', 'reasoning_content', 'reasoning'))
+            pieces = [delta.get(k) for k in ('content', 'reasoning_content', 'reasoning')]
+            require(all(p is None or isinstance(p, str) for p in pieces), 'invalid output text')
+            text = ''.join(p for p in pieces if p)
             if text:
                 if first is None:
                     first = now
                 last = now
+                if frames:
+                    arrivals.append(now - started)
                 digest.update(text.encode())
                 count += 1
             if choice.get('finish_reason'):
@@ -108,7 +126,10 @@ def check_stream(response, started, clock=time.perf_counter):
     require(usage and count >= 2 and reasons == ['length']
             and usage['completion_tokens'] == 256
             and usage['total_tokens'] == usage['prompt_tokens'] + 256, 'incomplete generation')
-    return dict(**timing(first - started, last - started, end - started),
+    values = timing(first - started, last - started, end - started)
+    if frames:
+        values.update(frame_metrics(arrivals))
+    return dict(**values,
                 request_id=request_id, output_sha256=digest.hexdigest(),
                 chunks=count, prompt_tokens=usage['prompt_tokens'],
                 completion_tokens=usage['completion_tokens'], finish=reasons[0])
@@ -144,13 +165,16 @@ def prepare(port, row, tokenizer):
     raise ValueError('q4t input differs from vLLM')
 
 
-def summary(rows, key):
+def summary(rows, key, frames=False):
+    metrics = ('first_s', 'decode_tps', 'elapsed_s')
+    if frames:
+        metrics += ('second_s', 'first_gap_s', 'max_gap_s')
     return {str(n): {k: statistics.median(r[key][k] for r in rows
                                          if r['length'] == n and r['kind'] == 'measure')
-                     for k in ('first_s', 'decode_tps', 'elapsed_s')} for n in LENGTHS}
+                     for k in metrics} for n in LENGTHS}
 
 
-def run(directory, output, port=None, tokenizer=None):
+def run(directory, output, port=None, tokenizer=None, *, frames=False):
     require(not output.exists(), 'use a fresh output path')
     rows, private, inputs = [], [], set()
     origins = {}
@@ -161,23 +185,24 @@ def run(directory, output, port=None, tokenizer=None):
         samples = [json.loads(line) for line in raw.splitlines()]
         require(len(samples) == 5, 'warmup or measurement missing')
         for index, sample in enumerate(samples):
-            row = reference(sample, length, index)
+            row = reference(sample, length, index, frames)
             require(row['input_sha256'] not in inputs, 'reused prompt')
             inputs.add(row['input_sha256'])
             rows.append(row)
             private.append(sample)
     require(len({r['source_sha256'] for r in rows}) == 1, 'mixed source')
-    report = dict(files=origins, rows=rows, reference=summary(rows, 'reference'))
+    report = dict(files=origins, rows=rows, reference=summary(rows, 'reference', frames))
     if port is not None:
         prepared = [prepare(port, sample, tokenizer) for sample in private]
         for row, (mode, body, digest) in zip(rows, prepared):
-            response = post(port, 'completions', body, check_stream)
+            response = post(port, 'completions', body,
+                            lambda r, start: check_stream(r, start, frames=frames))
             require(response['prompt_tokens'] == row['length'], 'prompt usage')
             row.update(q4t=dict(response, input_sha256=digest), entry=mode)
             print(row['length'], row['kind'], row['index'], mode,
                   round(response['decode_tps'], 3), flush=True)
         require(len({r['q4t']['request_id'] for r in rows}) == len(rows), 'duplicate response')
-        report['q4t'] = summary(rows, 'q4t')
+        report['q4t'] = summary(rows, 'q4t', frames)
     with output.open('x') as handle:
         json.dump(report, handle, indent=2, allow_nan=False)
         handle.write('\n')
@@ -189,6 +214,8 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--port', type=int)
     parser.add_argument('--tokenizer', type=Path)
+    parser.add_argument('--frame-timing', action='store_true',
+                        help='Include second nonempty output and initial and maximum gaps')
     args = parser.parse_args()
     tokenizer = None
     if args.port is not None:
@@ -196,7 +223,7 @@ def main():
             parser.error('live replay requires a local port and tokenizer.json')
         from tokenizers import Tokenizer
         tokenizer = Tokenizer.from_file(str(args.tokenizer))
-    run(args.directory, args.output, args.port, tokenizer)
+    run(args.directory, args.output, args.port, tokenizer, frames=args.frame_timing)
 
 
 if __name__ == '__main__':

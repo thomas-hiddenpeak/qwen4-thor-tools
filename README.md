@@ -127,6 +127,13 @@ The tool checks two warmups and three independent measured prompts per length.
 It reports the first and last nonempty stream times, decode rate and total
 time without retaining prompts or generated text. Use a fresh output file.
 
+Add `--frame-timing` to include the arrival time of the second nonempty
+output, the initial gap and the largest gap between nonempty outputs, in
+seconds. Each tier reports the median of each per-request measurement after
+warmup. One output can contain multiple tokens. This option works with the
+saved vLLM captures and live q4t responses. Omit it for the original report
+format. Keep the server's draft settings and acceptance records with the run.
+
 For live replay add `--port PORT --tokenizer MODEL/tokenizer-compat/tokenizer.json`
 in an environment with Python `tokenizers`. Use a fresh loopback q4t server
 under the same engine GPU lease, one slot, 4096 prefill, 17664 context and
