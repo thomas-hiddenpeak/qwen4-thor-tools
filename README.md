@@ -228,6 +228,16 @@ the decisions separately. It distinguishes logical write lengths from
 cumulative file allocation. A shorter cache write cannot qualify a decode
 change. All three studies use ordinary generation.
 
+To replay the GDN and resident expert prefill experiments, run
+`python3 -IB docs/evidence/qwen4-35b-arena-20261231/verify.py` in the
+paired workspace. The first two builds stopped after their pilots. The
+third reused idle expert workspace and passed the numerical gate. Review
+the first-token times for cold requests separately from prefix hits.
+Compare requested CUDA bytes with the original build at each stage.
+The optional `--emit-probes ENGINE_ROOT` mode reads the measured Git
+revision and reconstructs two diagnostic sources in a new
+`.q4t-work/arena-probes` directory. It never starts a model or uses a GPU.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
