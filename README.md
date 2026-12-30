@@ -187,10 +187,10 @@ For the single-token GDN input projections, run
 `python3 -IB docs/evidence/qwen4-35b-gdnrow-20261230/verify.py` in the
 paired workspace. The offline replay checks the 18 projection cases, 45
 captures, CPU comparison, retrieval, memory and effective non-speculative
-mode. The pilot, five-tier run and natural prompts each require at least
-2% faster median decode at every tested length against the injection build.
-It reports first-token differences separately for engineering review and
-compares the natural prompts with ordinary vLLM on the same device.
+mode. Every length exceeded the 2% median decode target against the
+injection build. The first 200K request took longer overall, stopping
+the trial before natural prompts. A successful replay verifies this
+NO_GO decision and reports the first-token differences separately.
 
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the

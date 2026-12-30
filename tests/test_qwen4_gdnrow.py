@@ -1,5 +1,4 @@
 """Attribution and safety guards for the ordinary 35B GDN input run."""
-from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
 import runpy
@@ -15,7 +14,7 @@ class OrderedGDN(unittest.TestCase):
     def test_each_server_reports_ordinary_mode_in_its_own_log(self):
         lines = ['[q4t][capabilities] requested=text-greedy mtp=0 media=0 max_seq=1',
                  '[q4t][capabilities] effective mtp=0 media_allowed=0 vision_loaded=0 max_seq=1']
-        tags = ('pilot-gdnrow', 'small', 'long', 'performance', 'natural')
+        tags = ('pilot-gdnrow', 'small', 'long', 'performance')
         logs = {k: f'{i:064x}' for i, k in enumerate(tags)}
         records = {k: dict(server_log_sha256=v, lines=lines) for k, v in logs.items()}
         V['capabilities'](records, logs)
@@ -28,9 +27,9 @@ class OrderedGDN(unittest.TestCase):
             with self.assertRaises(ValueError):
                 V['capabilities'](bad, logs)
         with self.assertRaises(ValueError):
-            V['capabilities'](records, dict(logs, natural=logs['small']))
+            V['capabilities'](records, dict(logs, long=logs['small']))
         with self.assertRaises(ValueError):
-            V['capabilities'](records, dict(logs, natural='f' * 64))
+            V['capabilities'](records, dict(logs, long='f' * 64))
 
     def receipt(self, cmd):
         end = dict(status='OK', worker_lifetime='lease', worker_pid=10,
@@ -98,7 +97,7 @@ class OrderedGDN(unittest.TestCase):
     def test_first_token_observations_are_kept_in_order(self):
         before, after = series(1, 10), series(1.01, 9.7)
         after[2] = series(.99, 9.7)[2]
-        gains = V['compare'](before, after)
+        gains = V['compare'](before, after)['tiers']
         self.assertEqual(list(gains), V['TIERS'])
         self.assertEqual([round(x) for x in gains[1024]['first_delta_ms']], [10, 10, -10])
         self.assertEqual([round(x) for x in gains[4096]['first_delta_ms']], [10, 0, 0])
@@ -126,7 +125,10 @@ class OrderedGDN(unittest.TestCase):
     def test_first_end_to_end_is_independent_of_median(self):
         a, b = series(1, 10), series(.9, 9.7)
         b[0] = series(.9, 10.2)[0]
-        with self.assertRaisesRegex(ValueError, 'end-to-end'):
+        self.assertEqual(V['compare'](a, b)['missed_first'], [1024])
+        self.assertEqual(V['compare'](a[:6], b[:6], pilot=True)['decision'], 'NO_GO')
+        b[1] = series(1.4, 9.7)[1]
+        with self.assertRaisesRegex(ValueError, 'median end-to-end'):
             V['compare'](a, b)
 
     def test_required_projection_and_expert_cases(self):
@@ -146,34 +148,21 @@ class OrderedGDN(unittest.TestCase):
         with self.assertRaises(ValueError):
             V['numeric'](obs, parent)
 
-    def test_ordinary_target_and_plain_reference_are_separate(self):
-        rows = [dict(entry='prompt', input_sha256=str(i), q4t=dict(output_sha256='e' * 64))
-                for i in range(15)]
-        a, b = [dict(rows=deepcopy(rows), server=dict(quota=dict(peak_bytes=42)),
-                     q4t={n: dict(first_s=t, elapsed_s=t + 10, decode_tps=d)
-                          for n in ('1024', '4096', '16384')}) for t, d in ((2, 25), (1, 26))]
-        with ExitStack() as stack:
-            for program in (V['PARENT'], V['RUN']):
-                stack.enter_context(patch.object(program, 'reference_report', return_value=True))
-            stack.enter_context(patch.object(V['STAGING']['RUN'], 'read', return_value='ordinary'))
-            stack.enter_context(patch.dict(V['STAGING'], plain=lambda: None,
-                                           plain_summary=lambda r, p: (r, p is b)))
-            first, result = V['natural'](a, b)
-            self.assertEqual(result, ('ordinary', True))
-            self.assertEqual(first, {k: -1000 for k in a['q4t']})
-            for n in a['q4t']:
-                for k in ('elapsed_s', 'decode_tps'):
-                    bad = deepcopy(b)
-                    bad['q4t'][n][k] = a['q4t'][n][k]
-                    with self.assertRaisesRegex(ValueError, 'ordinary natural'):
-                        V['natural'](a, bad)
-            b['server']['quota']['peak_bytes'] = 43
-            with self.assertRaisesRegex(ValueError, 'CUDA peak'):
-                V['natural'](a, b)
-            b['server']['quota']['peak_bytes'] = 42
-            b['rows'][1]['q4t']['output_sha256'] = 'c' * 64
-            with self.assertRaisesRegex(ValueError, 'identity'):
-                V['natural'](a, b)
+    def test_only_the_observed_failure_is_a_valid_replay(self):
+        a, b = series(1, 10), series(.9, 9.7)
+        self.assertEqual(V['compare'](a, b)['decision'], 'GO')
+        with self.assertRaisesRegex(ValueError, '200K stop'):
+            V['replay_stop'](a, b)
+        # All decode rates and median elapsed times still improve.
+        b[12] = series(1.5, 9.7)[12]
+        result = V['replay_stop'](a, b)
+        self.assertEqual(result['decision'], 'NO_GO')
+        self.assertEqual(result['missed_first'], [204800])
+        for i in (0, 3, 6, 9):
+            bad = deepcopy(b)
+            bad[i] = series(1.5, 9.7)[i]
+            with self.assertRaisesRegex(ValueError, '200K stop'):
+                V['replay_stop'](a, bad)
 
 
 if __name__ == '__main__':

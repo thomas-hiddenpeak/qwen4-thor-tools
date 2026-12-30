@@ -1,4 +1,4 @@
-"""Replay the ordinary 35B GDN row experiment against the injection build."""
+"""Replay the GDN row stop decision. Verification cannot promote the trial."""
 import math
 from pathlib import Path
 import re
@@ -45,7 +45,6 @@ def lease(tag, *, pilot=None):
         args += ['-IB', *{
             'numeric-gdnrow': [f'{ROOT}/check-gdnrow.py', 'gdnrow'],
             'validation': [f'{ROOT}/full-gdnrow.py', PROGRAM],
-            'natural': [f'{ROOT}/natural-gdnrow.py'],
         }[tag]]
     cmd = record['command']
     n = record['nvml_session']
@@ -85,15 +84,16 @@ def compare(before, after, *, pilot=False):
     for n in tiers:
         a, b = ([r for r in rows if r['length'] == n] for rows in (before, after))
         require(decode[n] >= .02, 'ordinary decode')
-        require(b[0]['latency'] < a[0]['latency']
-                and middle(b, 'latency') < middle(a, 'latency'), 'end-to-end time')
+        require(middle(b, 'latency') < middle(a, 'latency'), 'median end-to-end time')
         # Only one startup per side. Expose every first-token delta for
         # engineering review, separating cold requests from cache restores.
-        result[n] = dict(first_delta_ms=[1000 * (y['ttft'] - x['ttft'])
+        result[n] = dict(first_elapsed_delta=b[0]['latency'] - a[0]['latency'],
+                         first_delta_ms=[1000 * (y['ttft'] - x['ttft'])
                                          for x, y in zip(a, b, strict=True)],
                          decode_gain=decode[n],
                          elapsed_reduction=1 - middle(b, 'latency') / middle(a, 'latency'))
-    return result
+    missed = [n for n in tiers if result[n]['first_elapsed_delta'] >= 0]
+    return dict(decision='NO_GO' if missed else 'GO', missed_first=missed, tiers=result)
 
 
 def pilot():
@@ -133,7 +133,9 @@ def pilot():
                                  r['latency'], abs_tol=1e-6)
                 and 0 <= r['scheduler_ms'] <= r['elapsed_ms'] and r['mem_available_gb'] > 0,
                 'pilot request')
-    return compare(PARENT.http('performance', 'inject')[:6], rows, pilot=True)
+    result = compare(PARENT.http('performance', 'inject')[:6], rows, pilot=True)
+    require(result['decision'] == 'GO', 'pilot first end-to-end time')
+    return result
 
 
 def numeric(obs, parent):
@@ -170,31 +172,24 @@ def validation():
     rows = RUN.http('performance', 'gdnrow')
     check_window(RUN.read('validation-window'), RUN.read('validation-lease'), 4800,
                  ordered + rows)
-    return compare(PARENT.http('performance', 'inject'), rows)
+    return replay_stop(PARENT.http('performance', 'inject'), rows)
 
 
-def natural(before, after):
-    PARENT.reference_report(before)
-    RUN.reference_report(after)
-    STAGING['HC']['same_responses'](before['rows'], after['rows'])
-    require(before['server']['quota']['peak_bytes'] == after['server']['quota']['peak_bytes'],
-            'natural CUDA peak charge')
-    first = {}
-    for n in ('1024', '4096', '16384'):
-        a, b = before['q4t'][n], after['q4t'][n]
-        require(b['elapsed_s'] < a['elapsed_s'] and b['decode_tps'] >= 1.02 * a['decode_tps'],
-                'ordinary natural target')
-        first[n] = 1000 * (b['first_s'] - a['first_s'])
-    # Keep the historical prompt checks. Only the separate no-MTP vLLM
-    # capture is used to compute the external speed comparison.
-    STAGING['plain']()
-    return first, STAGING['plain_summary'](STAGING['RUN'].read('plain'), after)
+def replay_stop(before, after):
+    # The original first-request gate remains binding. The measurement
+    # failed it, so a successful audit must reproduce that specific miss.
+    result = compare(before, after)
+    require(result['decision'] == 'NO_GO' and result['missed_first'] == [204800]
+            and result['tiers'][204800]['first_elapsed_delta'] > 0
+            and [i for i, (a, b) in enumerate(zip(before, after, strict=True))
+                 if b['latency'] >= a['latency']] == [12], '200K stop decision')
+    return result
 
 
 def capabilities(records, logs):
     require(set(records) == set(logs) == {
-        'pilot-gdnrow', 'small', 'long', 'performance', 'natural'
-    } and len(set(logs.values())) == 5, 'startup records')
+        'pilot-gdnrow', 'small', 'long', 'performance'
+    } and len(set(logs.values())) == 4, 'startup records')
     for tag, digest in logs.items():
         require(re.fullmatch('[a-f0-9]{64}', digest)
                 and records[tag]['server_log_sha256'] == digest
@@ -207,15 +202,13 @@ def capabilities(records, logs):
 def verify():
     logs = {tag: RUN.read(tag)['server_log_sha256']
             for tag in ('pilot-gdnrow', 'small', 'long', 'performance')}
-    logs['natural'] = RUN.read('natural')['server']['server_log']
+    require(not any((HERE / f'{name}.json').exists() for name in ('natural', 'natural-lease')),
+            'unexpected natural run after stop')
     capabilities(RUN.read('capabilities'), logs)
     print('Two-tier HTTP pilot', pilot())
     contracts()
-    print('Five-tier comparison with ordered injection', validation())
-    lease('natural')
-    first, external = natural(PARENT.read('natural'), RUN.read('natural'))
-    print('Natural first-token median deltas in ms', first)
-    print('Matched plain vLLM by length and metric', external)
+    print('Five-tier decision', validation())
+    print('NO_GO: the first 200K request took longer. Natural evaluation was not started.')
 
 
 if __name__ == '__main__':
