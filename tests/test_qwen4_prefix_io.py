@@ -60,6 +60,15 @@ class PrefixIo(unittest.TestCase):
                 result = dict(changes={str(size): dict(first_ms=[time, -2.0, -3.0])})
                 self.assertEqual(bool(guard(result)), fail)
 
+    def test_entire_cache_window(self):
+        check = V['cache_times']
+        def rows(first):
+            return [dict(ttft=4.01647, cache=[dict(ms=first), dict(ms=160.749)])]
+        check(rows(.002))
+        for bad in (5000, 3900, -1, float('nan'), True):
+            with self.assertRaises(ValueError):
+                check(rows(bad))
+
 
 if __name__ == '__main__':
     unittest.main()

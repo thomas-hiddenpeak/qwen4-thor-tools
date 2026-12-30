@@ -94,6 +94,14 @@ def intervals(rows, windows, lines):
     return 2 * windows[-3]['estimated_us']['pwrite'] > round(rows[-3]['cache'][-1]['ms'] * 1000)
 
 
+def cache_times(rows):
+    for row in rows:
+        times = [item['ms'] for item in row['cache']]
+        require(all(type(ms) in (int, float) and math.isfinite(ms) and ms >= 0
+                    for ms in times) and sum(times) < 1000 * row['ttft'],
+                'cache time outside first token window')
+
+
 def diagnostic():
     obs = read('baseline')
     info = read('worker')
@@ -125,6 +133,7 @@ def diagnostic():
             and len({r['response_id'] for r in rows}) == 15
             and BASE['ARENA']['peak'](parent, obs) <= 0, 'same performance plan or peak')
     PARENT.OLD['cleanup'](obs)
+    cache_times(rows)
     CHECK.TILES['check_streams'](rows)
     BASE['JOINT']['QUAD']['pairs'](PARENT.http('performance', 'balance'), rows, BASE['JOINT']['TIERS'])
     heavy = intervals(rows[3:], info['windows'], (HERE / 'worker.txt').read_text().splitlines())
@@ -196,6 +205,7 @@ def cold():
     CHECK.PRIOR['V']['save_ms'](data)
     ids = {r['response_id'] for r in read('baseline')['rows']}
     require(len(ids.union(r['response_id'] for r in rows)) == 18, 'reused response')
+    cache_times(rows)
     prepared(rows, info['staging'])
     # Reuse all prior rowhead requirements. The new cold TTFT protection is
     # additive and uses the first observation, not the median across hits.
