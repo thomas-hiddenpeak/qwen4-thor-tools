@@ -220,6 +220,14 @@ checks that the server actually disabled MTP. The first 44K request took
 longer to deliver both its first token and its full response. The replay
 must reproduce the stop and reject any subsequent natural-prompt run.
 
+For the separate prefix-save, hyperconnection and full-vocabulary pilots,
+run `python3 -IB docs/evidence/qwen4-35b-writecheck-20261231/verify.py` in the
+paired workspace. The replay checks the requested and effective MTP
+settings, matches each build to the correct parent requests and reports
+the decisions separately. It distinguishes logical write lengths from
+cumulative file allocation. A shorter cache write cannot qualify a decode
+change. All three studies use ordinary generation.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
