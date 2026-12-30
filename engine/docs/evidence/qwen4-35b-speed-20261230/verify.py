@@ -182,12 +182,22 @@ def pilots():
             (OLD['HERE'] / 'contracts.txt').read_bytes(), 'host contracts')
 
 
+CLIENT_SHA = '62d8719cee3bd4e5f978dcdb4a153ad9a0d83b9f00754090e2395e31f531e3b3'
+
+
+def check_preflight(client_sha, rows):
+    require(client_sha == CLIENT_SHA and rows
+            and all(r['q4t']['input_sha256'] == r['input_sha256'] for r in rows),
+            'reference client or preflight IDs')
+
+
 def reference_report(data):
     rows = data['rows']
     items = [(n, i, 'warmup' if i < 2 else 'measure')
              for n in (1024, 4096, 16384) for i in range(5)]
     require([(r['length'], r['index'], r['kind']) for r in rows] == items
             and len({r['input_sha256'] for r in rows}) == 15, 'natural order')
+    check_preflight(data['server']['tool'], rows)
     original = dict(files=data['files'], reference=data['reference'],
                     rows=[{k: v for k, v in row.items() if k not in ('entry', 'q4t')}
                           for row in rows])
@@ -200,6 +210,7 @@ def reference_report(data):
         require(row['entry'] in ('prompt', 'messages')
                 and x['prompt_tokens'] == row['length'] and x['completion_tokens'] == 256
                 and x['finish'] == 'length' and x['chunks'] >= 2
+                and re.fullmatch('chatcmpl-auto-[a-f0-9]{32}', x['request_id'])
                 and re.fullmatch('[a-f0-9]{64}', x['output_sha256']), 'natural response')
         for program in ('q4t', 'reference'):
             t = row[program]

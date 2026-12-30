@@ -10,6 +10,7 @@ import http.client
 import json
 import math
 from pathlib import Path
+import re
 import statistics
 import time
 
@@ -48,6 +49,8 @@ def reference(row, length, index):
     hits = 'vllm:prefix_cache_hits_total'
     require(row['metrics_pre'][hits] == row['metrics_post'][hits], 'prefix hit')
     usage = row['usage']
+    require(isinstance(row['source_sha256'], str)
+            and re.fullmatch('[a-f0-9]{64}', row['source_sha256']), 'reference source digest')
     require(len(ids) == length == row['input_tokens'] == usage['prompt_tokens']
             and all(type(i) is int and i >= 0 for i in ids)
             and fingerprint(ids) == row['input_ids_sha256']
@@ -82,7 +85,8 @@ def check_stream(response, started, clock=time.perf_counter):
         require(not data.get('error') and data.get('model') == MODEL, 'stream model or error')
         if not request_id:
             request_id = data.get('id')
-        require(request_id and data['id'] == request_id, 'response ID')
+        require(isinstance(request_id, str) and re.fullmatch('chatcmpl-auto-[a-f0-9]{32}', request_id)
+                and data['id'] == request_id, 'response ID')
         if data.get('usage'):
             require(usage is None, 'multiple usage records')
             usage = data['usage']
@@ -125,14 +129,18 @@ def post(port, endpoint, body, read):
 
 def prepare(port, row, tokenizer):
     ids = row['input_ids']
-    raw = tokenizer.decode(ids, skip_special_tokens=False)
-    require(tokenizer.encode(raw, add_special_tokens=False).ids == ids, 'tokenizer round trip')
-    for mode, body in [('messages', dict(SAMPLING, messages=row['messages'])),
-                       ('prompt', dict(SAMPLING, prompt=raw))]:
+    for mode in ('messages', 'prompt'):
+        if mode == 'messages':
+            body = dict(SAMPLING, messages=row['messages'])
+        else:
+            raw = tokenizer.decode(ids, skip_special_tokens=False)
+            require(tokenizer.encode(raw, add_special_tokens=False).ids == ids, 'tokenizer round trip')
+            body = dict(SAMPLING, prompt=raw)
         preview = post(port, 'preflight', dict(request=body, include_token_ids=True),
                        lambda response, _: json.load(response))
-        if preview['model'] == MODEL and preview['token_ids'] == ids:
-            return mode, body
+        if (preview['model'] == MODEL and preview['token_ids'] == ids
+                and all(type(i) is int for i in preview['token_ids'])):
+            return mode, body, fingerprint(preview['token_ids'])
     raise ValueError('q4t input differs from vLLM')
 
 
@@ -143,6 +151,7 @@ def summary(rows, key):
 
 
 def run(directory, output, port=None, tokenizer=None):
+    require(not output.exists(), 'use a fresh output path')
     rows, private, inputs = [], [], set()
     origins = {}
     for length in LENGTHS:
@@ -161,10 +170,10 @@ def run(directory, output, port=None, tokenizer=None):
     report = dict(files=origins, rows=rows, reference=summary(rows, 'reference'))
     if port is not None:
         prepared = [prepare(port, sample, tokenizer) for sample in private]
-        for row, (mode, body) in zip(rows, prepared):
+        for row, (mode, body, digest) in zip(rows, prepared):
             response = post(port, 'completions', body, check_stream)
             require(response['prompt_tokens'] == row['length'], 'prompt usage')
-            row.update(q4t=response, entry=mode)
+            row.update(q4t=dict(response, input_sha256=digest), entry=mode)
             print(row['length'], row['kind'], row['index'], mode,
                   round(response['decode_tps'], 3), flush=True)
         require(len({r['q4t']['request_id'] for r in rows}) == len(rows), 'duplicate response')

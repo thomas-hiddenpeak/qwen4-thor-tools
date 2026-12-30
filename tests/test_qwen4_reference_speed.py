@@ -27,7 +27,7 @@ def sample():
 
 def stream():
     def line(choices, usage=None):
-        body = dict(id='chatcmpl-t', model=CLIENT['MODEL'], choices=choices, usage=usage)
+        body = dict(id='chatcmpl-auto-' + 'f' * 32, model=CLIENT['MODEL'], choices=choices, usage=usage)
         return b'data: ' + json.dumps(body).encode()
     return [line([dict(index=0, delta={'reasoning_content': 'a'})]),
             line([dict(index=0, delta={'content': 'b'})]),
@@ -43,7 +43,8 @@ class ReferenceSpeed(unittest.TestCase):
         self.assertNotIn('test', json.dumps(row))
 
     def test_reject_reference_drift(self):
-        for change in [dict(kind='warmup'), dict(input_ids=[3] * 1024),
+        for change in [dict(source_sha256='private text'), dict(source_sha256='z' * 64),
+                       dict(kind='warmup'), dict(input_ids=[3] * 1024),
                        dict(spec_proposed=3), dict(valid=False), dict(output_tokens=255),
                        dict(client_ttft_ms=990), dict(decode_tok_s=128), dict(e2e_ms=2000),
                        dict(metrics_post={'vllm:prefix_cache_hits_total': 3})]:
@@ -59,9 +60,14 @@ class ReferenceSpeed(unittest.TestCase):
         wrong = dict(model=CLIENT['MODEL'], token_ids=[6] * 1024)
         right = dict(model=CLIENT['MODEL'], token_ids=row['input_ids'])
         with patch.dict(prepare.__globals__, post=Mock(side_effect=[wrong, right])):
-            mode, body = prepare(12345, row, tokenizer)
+            mode, body, digest = prepare(12345, row, tokenizer)
+        self.assertEqual(digest, row['input_ids_sha256'])
         self.assertEqual(mode, 'prompt')
         self.assertNotIn('ignore_eos', body)
+        tokenizer.reset_mock()
+        with patch.dict(prepare.__globals__, post=Mock(return_value=right)):
+            self.assertEqual(prepare(12345, row, tokenizer)[0], 'messages')
+        tokenizer.decode.assert_not_called()
         with patch.dict(prepare.__globals__, post=Mock(return_value=wrong)):
             with self.assertRaises(ValueError):
                 prepare(12345, row, tokenizer)
@@ -75,7 +81,8 @@ class ReferenceSpeed(unittest.TestCase):
     def test_truncated_or_ambiguous(self):
         lines = stream()
         for bad in [lines[:-1], lines[:-2] + lines[-1:], lines[:2] + lines[3:],
-                    lines[:1] + [lines[1].replace(b'chatcmpl-t', b'other')] + lines[2:],
+                    lines[:1] + [lines[1].replace(b'f' * 32, b'1' * 32)] + lines[2:],
+                    [line.replace(b'f' * 32, b'private text') for line in lines],
                     lines[:2] + [lines[2].replace(b'length', b'stop')] + lines[3:],
                     lines[:3] + [lines[3].replace(b'256', b'255')] + lines[4:],
                     lines[:4] + lines[3:]]:
@@ -88,6 +95,15 @@ class ReferenceSpeed(unittest.TestCase):
         for t in [(1, 1, 1), (0, 1, 2), (1, 2, 1), (1, 2, float('inf'))]:
             with self.assertRaises(ValueError):
                 CLIENT['timing'](*t)
+
+    def test_wrong_client_and_equal_length_input(self):
+        row = dict(input_sha256='a' * 64, q4t=dict(input_sha256='a' * 64))
+        CHECK['check_preflight'](CHECK['CLIENT_SHA'], [row])
+        with self.assertRaises(ValueError):
+            CHECK['check_preflight']('c' * 64, [row])
+        row['q4t']['input_sha256'] = 'b' * 64
+        with self.assertRaises(ValueError):
+            CHECK['check_preflight'](CHECK['CLIENT_SHA'], [row])
 
 
 if __name__ == '__main__':
