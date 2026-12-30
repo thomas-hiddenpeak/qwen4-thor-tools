@@ -183,6 +183,15 @@ effective startup mode. The pilot protects median decode at 1K and requires
 a 2% gain at 4K.
 The full run requires at least 2% faster median decode at every length.
 
+For the single-token GDN input projections, run
+`python3 -IB docs/evidence/qwen4-35b-gdnrow-20261230/verify.py` in the
+paired workspace. The offline replay checks the 18 projection cases, 45
+captures, CPU comparison, retrieval, memory and effective non-speculative
+mode. The pilot, five-tier run and natural prompts each require at least
+2% faster median decode at every tested length against the injection build.
+It reports first-token differences separately for engineering review and
+compares the natural prompts with ordinary vLLM on the same device.
+
 For the ordered prefill study, run
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py` in the
 matching paired workspace. The replay checks the stopped lookahead trial,
