@@ -164,7 +164,8 @@ from the improvement over the previous engine.
 The paired 35B MTP3 performance runner verifies each request separately.
 If a streaming request commits one ordinary target token before speculation,
 the lead position must equal the prompt length plus one and the final
-histogram must confirm it. The record reports `plain_lead` and `lead_position`
+histogram must confirm it. With phase timing enabled, every step must also
+fall between these two records. The record reports `plain_lead` and `lead_position`
 only for that case. `plain_tail` still counts the final one to four tokens.
 
 ### Verify Flash NVFP4 compatibility

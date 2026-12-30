@@ -263,6 +263,9 @@ class RunnerContractTest(unittest.TestCase):
         timing = '[mtp-timing] B=1 draft=1.0 verify=2.0 extend+accept=3.0 ms (k=3 a=[3]) suffix=0\n'
         short = [dict(a[0], actual_output=6)]
         runner.mtp3_activity(lead + timing + single, short, timed=True)
+        for bad in [timing + lead + single, lead + single + timing]:
+            with self.assertRaisesRegex(RuntimeError, 'phases outside'):
+                runner.mtp3_activity(bad, short, timed=True)
         with self.assertRaises(RuntimeError):
             runner.mtp3_activity(lead + timing.replace('[3]', '[2]') + single,
                                  short, timed=True)
