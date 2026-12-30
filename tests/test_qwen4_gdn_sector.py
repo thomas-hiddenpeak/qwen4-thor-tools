@@ -57,6 +57,22 @@ class GdnSector(unittest.TestCase):
             with self.assertRaises(ValueError):
                 V['stop'](misses[:i] + misses[i+1:])
 
+    def test_control_cannot_be_replaced_by_candidate(self):
+        parent = V['PARENT']
+        data = dict(binary=parent['PROGRAM'], workspace=parent['WORKSPACE'],
+                    server_log_sha256='b' * 64)
+        info = dict(source=parent['SOURCE'], workspace=parent['WORKSPACE'],
+                    server_log_sha256='b' * 64, projections=parent['ARENA']['PROJECTIONS'],
+                    lines=['[q4t][capabilities] requested=text-greedy mtp=0 media=0 max_seq=1',
+                           '[q4t][capabilities] effective mtp=0 media_allowed=0 vision_loaded=0 max_seq=1'])
+        records = {parent['PILOT']: data, 'capabilities': {parent['PILOT']: info}}
+        with patch.object(V['RUN'], 'read', side_effect=records.__getitem__):
+            self.assertIs(V['control'](), data)
+            for field in ['binary', 'workspace']:
+                with patch.dict(data, {field: V['PROGRAM' if field == 'binary' else 'WORKSPACE']}):
+                    with self.assertRaises(ValueError):
+                        V['control']()
+
     def test_no_speculation(self):
         lines = ['requested mtp=0', 'effective mtp=0']
         info = dict(workspace=V['WORKSPACE'], source=V['SOURCE'], server_log_sha256='b',

@@ -115,8 +115,14 @@ def check_mode(data, info):
             and not data['server']['removed_environment'], 'pilot identity and no-MTP mode')
 
 
-def pilot():
+def control():
     parent = RUN.read(PARENT['PILOT'])
+    PARENT['mode'](parent, RUN.read('capabilities')[PARENT['PILOT']])
+    return parent
+
+
+def pilot():
+    parent = control()
     data, info, record = read(TAG), read(TAG + '-modes'), read(TAG + '-lease')
     check_mode(data, info)
     rows = data['rows']
