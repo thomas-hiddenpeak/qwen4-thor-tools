@@ -92,6 +92,14 @@ NVIDIA 权重载荷不同，不能互认这些结果。
 
 ### 对照 Qwen4 35B 参考工作负载
 
+测量无投机参考时，在同一引擎独占 GPU 租约内启动关闭投机的新 vLLM
+回环实例并运行
+`python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`。
+另存实际生效的引擎配置与退出记录。该客户端复用下方原始请求，
+包括 256 个输出词元及忽略 EOS 的设置。在生成前核对全部输入 ID，
+每次要求只完成一条请求，拒绝前缀命中和草稿活动，不保存提示和生成正文。
+先与 q4t 普通解码比较，历史 MTP3 单列，并报告两套系统的专家计算精度。
+
 在本仓库运行 `python3 -IB tools/qwen4_reference_speed.py RESULTS summary.json`，
 读取本地 vLLM 的 `samples_qwen4_mtp3_kv6_qwen4-chat-v1_{1024,4096,16384}.jsonl`。
 每档先核对两次预热和三条各不相同的实测输入。报告包含流中首个和末个非空内容
@@ -116,6 +124,11 @@ GPU 租约中启动新的本机回环 q4t，单槽、预填 4096、上下文 176
 `python3 -IB docs/evidence/qwen4-35b-hc-20261230/verify.py`。
 核对两轮先导、数值捕获、逐档比较及原始 15 条自然文本的输出摘要。
 原有 61 项主机合同和 3 项跳过的 Flash 文件检查分别核对。
+
+后续无投机对照在相应的配套工作区运行
+`python3 -IB docs/evidence/qwen4-35b-staging-20261230/verify.py`。
+分别检查独立与组合先导、稀疏注意力差分、整模型对照和五档未通过的原因。
+复核成功表示原有判定可重现。已验收引擎与无投机 vLLM 另作比较。
 
 多行有序预填研究在相应的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-quad-20261230/verify.py`。
