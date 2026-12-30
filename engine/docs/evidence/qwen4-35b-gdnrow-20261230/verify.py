@@ -63,6 +63,21 @@ def lease(tag, *, pilot=None):
     return cmd[-1]
 
 
+def check_window(events, record, limit, rows):
+    """Compare on-device monotonic times, never client estimates of UTC."""
+    start, stop = events
+    finished = record['finished']
+    lower, upper = start['monotonic'], stop['monotonic']
+    require(start['event'] == 'lease_acquired' and stop['event'] == 'lease_released'
+            and stop['status'] == record['status'] == 'COMPLETED'
+            and start['pid'] == stop['pid'] == finished['pid'] > 0
+            and 0 < lower < upper <= finished['monotonic'] <= lower + limit, 'lease window')
+    if rows:
+        STAGING['HC']['single_stream'](rows)
+        require(lower <= rows[0]['timing']['start_monotonic_seconds']
+                and rows[-1]['timing']['end_monotonic_seconds'] <= upper, 'HTTP outside lease')
+
+
 def compare(before, after, *, pilot=False):
     tiers = TIERS[:2] if pilot else TIERS
     decode = QUAD['pairs'](before, after, tiers)
@@ -86,6 +101,7 @@ def pilot():
     port = lease('pilot-gdnrow', pilot=data['lease'])
     server, status, plan = (data[k] for k in ('server', 'exit', 'plan'))
     cap, rows = data['capacity'], data['rows']
+    check_window(RUN.read('pilot-window'), data['lease'], 520, rows)
     args = [RUN.BUILD, 'serve', '--model-dir', '$MODEL', '--port', port, '--max-seq', '1',
             '--max-prefill', '8192', '--max-len', '208896', '--max-tokens', '256', '--no-mtp',
             *DEADLINE]
@@ -143,13 +159,18 @@ def contracts():
 def validation():
     lease('validation')
     manifest = RUN.OLD['read']('quality')
+    ordered = []
     for tag, items in [('small', manifest[:9]), ('long', manifest[9:])]:
         before, after = PARENT.http(tag, 'inject'), RUN.http(tag, 'gdnrow')
         require(RUN.OLD['quality'](before, items) == RUN.OLD['quality'](after, items), 'retrieval')
+        ordered.extend(after)
     for tag in ('small', 'long', 'performance'):
         require(RUN.read(tag)['quota']['peak_bytes'] == PARENT.read(tag)['quota']['peak_bytes'],
                 'CUDA peak charge')
-    return compare(PARENT.http('performance', 'inject'), RUN.http('performance', 'gdnrow'))
+    rows = RUN.http('performance', 'gdnrow')
+    check_window(RUN.read('validation-window'), RUN.read('validation-lease'), 4800,
+                 ordered + rows)
+    return compare(PARENT.http('performance', 'inject'), rows)
 
 
 def natural(before, after):

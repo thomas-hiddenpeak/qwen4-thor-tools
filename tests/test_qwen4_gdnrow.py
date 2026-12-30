@@ -77,6 +77,24 @@ class OrderedGDN(unittest.TestCase):
         self.assertNotIn('gdnrow', V['PARENT'].PROGRAM)
         self.assertEqual(V['PARENT'].PROGRAM['expert'], V['INJECT']['PROGRAM'])
 
+    def test_all_evalscope_requests_must_fit_the_same_lease(self):
+        start = dict(event='lease_acquired', pid=7, monotonic=1)
+        stop = dict(event='lease_released', pid=7, monotonic=8, status='COMPLETED')
+        record = dict(status='COMPLETED', finished=dict(pid=7, monotonic=9))
+        rows = [dict(timing=dict(start_monotonic_seconds=t, end_monotonic_seconds=t + 1))
+                for t in (2, 4, 6)]
+        check = V['check_window']
+        check([start, stop], record, 8, rows)
+        for a, b, r, limit, batch in (
+                (dict(start, monotonic=3), stop, record, 8, rows),
+                (start, dict(stop, monotonic=6), record, 8, rows),
+                (start, dict(stop, pid=8), record, 8, rows),
+                (start, stop, dict(record, finished=dict(pid=7, monotonic=6)), 8, rows),
+                (start, stop, record, 7, rows),
+                (start, stop, record, 8, [rows[1], rows[0], rows[2]])):
+            with self.assertRaises(ValueError):
+                check([a, b], r, limit, batch)
+
     def test_first_token_observations_are_kept_in_order(self):
         before, after = series(1, 10), series(1.01, 9.7)
         after[2] = series(.99, 9.7)[2]
