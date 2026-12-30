@@ -54,6 +54,11 @@ def record_ids(rows, seen, count):
     seen.update(ids)
 
 
+def paired_ids(before, after, seen, count):
+    record_ids(before, seen, count)
+    record_ids(after, seen, count)
+
+
 def invocation(tag, program, port, template, data, info):
     expected = TILES['pilot_command'](tag)[4:] + [port]
     expected[expected.index('--binary') + 1] = program
@@ -134,8 +139,7 @@ def pilots(extra=()):
         argv[5] = port
         require(data['server'] == dict(template['server'], argv=argv)
                 and lease['command'] == [*TILES['pilot_command'](tag), port], 'short command')
-        for item in [template, data]:
-            record_ids(item['rows'], ids, 6)
+        paired_ids(template['rows'], data['rows'], ids, 6)
         result = judge(template['rows'], data['rows'], [1024, 4096])
         require(result == read(tag + '-result'), 'short decision')
         failed = {'short': result['misses']} if result['misses'] else {}
@@ -325,7 +329,7 @@ def validation(previous, ids):
             'validation conditions')
         before = RUN.http(tag, 'balance')
         after = PROGRAM.http(tag, 'outpack')
-        record_ids(after, ids, 15 if tasks is None else len(tasks))
+        paired_ids(before, after, ids, 15 if tasks is None else len(tasks))
         require([r['output_sha256'] for r in before] == [r['output_sha256'] for r in after],
                 'validation outputs')
         if tasks is not None:

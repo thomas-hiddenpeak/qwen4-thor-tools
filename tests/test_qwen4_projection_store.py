@@ -45,6 +45,21 @@ class PairedCold(unittest.TestCase):
             with self.assertRaises(ValueError):
                 V['record_ids']([row(duplicate), row('D1'), row('D2')], ids, 3)
 
+    def test_full_control_ids_and_cache_times(self):
+        def row(name, ms=1.25):
+            return dict(response_id=name, ttft=1., cache=[dict(ms=ms)])
+
+        check = V['paired_ids']
+        previous = set()
+        check([row('p1')], [row('c1')], previous, 1)
+        self.assertEqual(previous, {'p1', 'c1'})
+        for p, c in [('p1', 'c2'), ('p2', 'p1'), ('c1', 'c2'), ('p2', 'p2')]:
+            with self.assertRaisesRegex(ValueError, 'reused response'):
+                check([row(p)], [row(c)], previous.copy(), 1)
+        for invalid in (True, False, float('nan'), float('inf'), -1., 1000.):
+            with self.assertRaisesRegex(ValueError, 'cache time'):
+                check([row('p2', invalid)], [row('c2')], previous.copy(), 1)
+
     def test_early_stop(self):
         check = V['CHECK']
         env = V['pilots'].__globals__
