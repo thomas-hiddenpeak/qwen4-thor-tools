@@ -187,6 +187,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 前缀校验试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-burst-20261231/verify.py`，
+可离线复核严格程序在两种请求顺序中的缓存进程采样、未命中时的首词延迟、
+关闭投机的 HTTP 结果和预设门槛。加上 `--check-sources ENGINE_ROOT`
+可核对诊断源码，本地需有引擎提交
+`66a04789c0442a8994dd20195a5697b114c0dcff` 和严格对照提交。
+
 在普通推理分层保存试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-layer-save-20261231/verify.py`，
 可复核两轮 HTTP 先导、尾部八层提交前复制的状态、主机取消与恢复记录、
