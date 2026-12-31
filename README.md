@@ -287,6 +287,14 @@ With the original private export, add `--trace PATH/trace.sqlite` to
 reconstruct every interval and verify allocation overlap. Overlap alone
 does not establish how much time a change would save.
 
+For the subsequent 35B single-token workspace trial run
+`python3 -IB docs/evidence/qwen4-35b-row-scratch-20261231/verify.py` in the
+paired workspace. It keeps the original cleanup failure, the repaired
+pilot and the combined 44K rejection separate. With a trusted local engine
+clone containing the research commits, add `--check-sources ENGINE_ROOT`
+and optionally `--ownership ENGINE_ROOT/.q4t-work/owner-check` to compile
+the two ownership paths with g++-14 and a host stub in a new directory.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`

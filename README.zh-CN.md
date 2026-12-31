@@ -217,6 +217,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 附加 `--trace PATH/trace.sqlite` 可逐步复算并检查显存申请与空档的重合。
 仅凭重合时长无法确定优化收益。
 
+后续 35B 单词元工作区试验在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-row-scratch-20261231/verify.py`。
+分别核对初版释放失败、修复版先导和组合版 44K 未通过的记录。
+有包含研究提交的可信本地引擎仓时，附加 `--check-sources ENGINE_ROOT`。
+可再加 `--ownership ENGINE_ROOT/.q4t-work/owner-check`，用 g++-14
+和主机替身在全新目录编译两版的释放路径。
+
 在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
