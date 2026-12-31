@@ -257,6 +257,13 @@ the paired workspace. It checks the timing of cold requests separately
 from cache hits, the saved byte ranges, recovery and output identity.
 It runs offline without loading a model.
 
+For the 35B prefill experiment that unrolls 32 channels, run
+`python3 -IB docs/evidence/qwen4-35b-channel-slab-20261231/verify.py`
+in the paired workspace. This replays the six HTTP responses and checks
+why the candidate was rejected. With both original executables and CUDA
+tools available, add `--inspect CONTROL CANDIDATE` to verify the generated
+instructions. Neither check runs inference.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`

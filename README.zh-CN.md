@@ -193,6 +193,12 @@ GDN 与常驻专家预填实验在配套工作区执行
 耗时、写入字节范围、恢复结果和输出一致性，无需加载模型。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-channel-slab-20261231/verify.py`，
+可复核 35B 预填展开 32 通道的六条 HTTP 响应和未采用的原因。
+有原始对照、候选程序和 CUDA 工具时可加 `--inspect CONTROL CANDIDATE`
+复核生成的指令。两项检查均不运行推理。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
