@@ -796,6 +796,7 @@ def semantics():
     rules.append(("native-optional-cache-isolation", [
         "include/q4t/server/cache_io.h", "include/q4t/server/cache_health.h",
         "src/server/cache_io.cpp", "src/server/cache_protocol.h",
+        "src/server/prefix_hash.h",
         "src/server/cache_worker.cpp", "src/server/grammar_process.cpp",
         "src/server/session_cache.cpp", "src/server/chat_preflight.cpp",
         "src/server/chat_server.cpp"],

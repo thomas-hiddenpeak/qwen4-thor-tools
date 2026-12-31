@@ -251,6 +251,15 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To review 35B prefix checksums and cold-start latency, run
+`python3 -IB docs/evidence/qwen4-35b-prefix-burst-20261231/verify.py`
+in the matching workspace. The offline check reconstructs the strict
+program's cache worker samples for two request orders, verifies ordinary
+HTTP with speculation disabled and checks the candidate against the
+predeclared criteria. Add `--check-sources ENGINE_ROOT` to verify the
+diagnostic sources using engine commit
+`66a04789c0442a8994dd20195a5697b114c0dcff` and the strict control.
+
 To replay the ordinary 35B layer-save experiment, run
 `python3 -IB docs/evidence/qwen4-35b-layer-save-20261231/verify.py`
 in the paired workspace. It checks the two HTTP pilots, the state copied
