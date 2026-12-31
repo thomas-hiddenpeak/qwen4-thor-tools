@@ -347,6 +347,14 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-gdn-panels-20270101/verify.py`
+in the paired workspace to check the ordinary 35B GDN scheduling trial.
+Both cold-start gains missed the 2% incremental gate and both first requests
+took longer. The preceding trace ends with an owned GPU context in its
+last sample. Only the diagnostic accepts this observation. The timed trial
+and projection probe require idle boundaries. Add `--check-sources ENGINE_ROOT`
+for the research history or `--programs DIR` for the retained programs and trace.
+
 Run `python3 -IB docs/evidence/qwen4-35b-bf16-prefix-20270101/verify.py`
 in the paired workspace to check the 35B lossless storage experiment.
 The replay checks physical writes separately from the logical cache charge.

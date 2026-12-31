@@ -270,6 +270,13 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-gdn-panels-20270101/verify.py`，
+复核 35B 无投机 GDN 调度试验。两档冷首词增益均未达到 2%，首条整段均变慢。
+仅前序诊断的末次采样仍含本次 GPU 上下文。正式先导和投影探针均要求首尾空闲。
+保留研究历史时可加 `--check-sources ENGINE_ROOT`，本机留存程序和轨迹用
+`--programs DIR` 复核。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-bf16-prefix-20270101/verify.py`，
 复核 35B 无损存储试验，分别核对实际写入量和逻辑计费。
 检查原文回退、损坏拒绝、普通 HTTP 延迟、质量与原 44K 保存上限。
