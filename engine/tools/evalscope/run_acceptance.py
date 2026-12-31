@@ -86,17 +86,19 @@ def performance_plan(lengths, repeats, extra_lengths, target_total, max_len,
                                      'Default batched scheduling is unchanged.')}
 
 
-def capacity_evidence(log, requested_max_len):
-    requested = {'max_len': requested_max_len, 'max_seq': 1, 'max_prefill': 8192}
+def capacity_evidence(log, requested_max_len, max_prefill=8192):
+    requested = {'max_len': requested_max_len, 'max_seq': 1, 'max_prefill': max_prefill}
     explicit = re.findall(r'\[q4t\]\[capacity\] ([^\n]+)', log)
     if explicit:
-        fields = dict(re.findall(r'(\w+)=(\S+)', explicit[-1]))
+        pairs = re.findall(r'(\w+)=(\S+)', explicit[-1])
+        fields = dict(pairs)
         try:
             effective = {key: int(fields[f'effective_{key}']) for key in requested}
             reported = {key: int(fields[f'requested_{key}']) for key in requested}
         except (KeyError, ValueError):
             effective, reported = None, None
-        valid = (len(explicit) == 1 and effective == requested and reported == requested and
+        valid = (len(explicit) == 1 and len(fields) == len(pairs) and
+                 effective == requested and reported == requested and
                  fields.get('budget_feasible') in ('true', 'not_evaluated'))
         return {'requested': requested, 'effective': effective,
                 'reported_requested': reported, 'source': 'server effective capacity report',
@@ -107,7 +109,8 @@ def capacity_evidence(log, requested_max_len):
     pairs = re.findall(r'\[q4t\]\[budget\]\s+=> max_len=(\d+) max_seq=(\d+)', log)
     observed = [{'max_len': int(length), 'max_seq': int(seq)} for length, seq in pairs]
     effective = observed[-1] if len(observed) == 1 else None
-    valid = effective is not None and effective['max_len'] == requested_max_len and effective['max_seq'] == 1
+    valid = (max_prefill == 8192 and effective is not None and
+             effective['max_len'] == requested_max_len and effective['max_seq'] == 1)
     return {'requested': requested, 'effective': effective,
             'source': 'server budget report', 'observations': observed,
             'matches_requested': valid,
@@ -405,6 +408,8 @@ def main():
                         help='Seconds to wait for model loading before HTTP requests')
     parser.add_argument('--max-len', type=int, default=208896,
                         help='serve --max-len (total sequence capacity)')
+    parser.add_argument('--max-prefill', type=int, choices=(4096, 8192), default=8192,
+                        help='Prefill capacity. 4096 requires non-speculative 35B performance or quality.')
     parser.add_argument('--extra-lengths', type=str, default='',
                         help='comma-separated extra performance tiers '
                              '(e.g. 261887); appended after the fixed five')
@@ -461,6 +466,10 @@ def main():
                         help='Collect draft/verify/extend timing on a single '
                              '35B MTP3 diagnostic request only')
     args = parser.parse_args()
+    if args.max_prefill == 4096 and (
+            not args.qwen4_35b or args.mode not in ('performance', 'quality') or
+            args.mtp or args.mtp_default or args.mtp_suffix or args.mtp_subset_head):
+        parser.error('--max-prefill 4096 requires plain --qwen4-35b performance or quality')
     if args.mtp_phase_timing and not (
             args.qwen4_35b and args.mtp and args.mode == 'performance' and
             args.perf_lengths == '1024' and args.perf_repeats == 1 and
@@ -619,7 +628,7 @@ def main():
                  for streaming in [True, False] for limit in [1, 2, 8]]
     reference = json.loads(args.reference.read_text()) if args.reference else None
     command = [str(binary), 'serve', '--model-dir', str(model), '--port', str(args.port),
-               '--max-seq', '1', '--max-prefill', '8192', '--max-len',
+               '--max-seq', '1', '--max-prefill', str(args.max_prefill), '--max-len',
                str(args.max_len), '--max-tokens', '256']
     if args.mtp_default:
         pass  # no MTP flag: the serve default is under test
@@ -681,7 +690,8 @@ def main():
                 time.sleep(1)
             else:
                 raise RuntimeError(f'server startup timeout after {args.startup_timeout}s')
-            capacity = capacity_evidence((out / 'server.log').read_text(), args.max_len)
+            capacity = capacity_evidence((out / 'server.log').read_text(), args.max_len,
+                                         args.max_prefill)
             save(out / 'capacity.json', capacity)
             event(out, 'server_ready', pid=server.pid, capacity=capacity)
             if not capacity['matches_requested']:

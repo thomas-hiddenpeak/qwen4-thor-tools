@@ -38,6 +38,7 @@ class RunnerContractTest(unittest.TestCase):
         self.client_rc = 0
         self.http_success = 1
         self.effective_length = None
+        self.effective_prefill = None
         self.output_delta = 0
         self.no_database = False
         self.latency = 1.0
@@ -54,11 +55,13 @@ class RunnerContractTest(unittest.TestCase):
 
     def fake_server(self, command, **kwargs):
         length = int(command[command.index('--max-len') + 1])
+        prefill = int(command[command.index('--max-prefill') + 1])
+        actual = prefill if self.effective_prefill is None else self.effective_prefill
         effective = self.effective_length if self.effective_length is not None else length
         text = (f'[q4t][budget]   => max_len={effective} max_seq=1\n'
                 f'[q4t][capacity] requested_max_len={length} requested_max_seq=1 '
-                f'requested_max_prefill=8192 effective_max_len={effective} '
-                'effective_max_seq=1 effective_max_prefill=8192 '
+                f'requested_max_prefill={prefill} effective_max_len={effective} '
+                f'effective_max_seq=1 effective_max_prefill={actual} '
                 'budget_enabled=1 budget_feasible=true\n[q4t] serving on port 8000\n')
         text += self.draft_log
         if 'stdout' in kwargs:
@@ -149,10 +152,39 @@ class RunnerContractTest(unittest.TestCase):
         self.invoke('--qwen4-35b', '--perf-lengths', '1024', '--perf-repeats', '1')
         server = self.read('server-command.json')['argv']
         self.assertEqual(server[server.index('--model-dir') + 1], str(model))
+        self.assertEqual(server[server.index('--max-prefill') + 1], '8192')
         self.assertIn('--no-mtp', server)
         cmd, = self.clients
         self.assertEqual(cmd[cmd.index('--model') + 1], 'qwen4-35b-a3b')
         self.assertEqual(cmd[cmd.index('--tokenizer-path') + 1], str(tokenizer))
+
+    def test_plain_35b_explicit_prefill(self):
+        self.qwen4_model()
+        self.invoke('--qwen4-35b', '--max-prefill', '4096',
+                    '--perf-lengths', '1024', '--perf-repeats', '1')
+        server = self.read('server-command.json')['argv']
+        self.assertEqual(server[server.index('--max-prefill') + 1], '4096')
+        self.assertIn('--no-mtp', server)
+        evidence = self.read('capacity.json')
+        self.assertEqual(evidence['effective']['max_prefill'], 4096)
+        self.assertTrue(evidence['matches_requested'])
+        self.assertEqual(len(self.clients), 1)
+
+    def test_35b_prefill_mismatch_stops_before_http(self):
+        self.qwen4_model()
+        self.effective_prefill = 8192
+        with self.assertRaisesRegex(RuntimeError, 'effective server capacity'):
+            self.invoke('--qwen4-35b', '--max-prefill', '4096')
+        self.assertFalse(self.clients)
+        self.assertFalse(self.read('capacity.json')['matches_requested'])
+
+    def test_4096_is_only_for_plain_35b_performance_and_quality(self):
+        self.qwen4_model()
+        for flags in ((), ('--qwen4-35b', '--mtp'), ('--qwen4-35b', '--mtp-default'),
+                      ('--qwen4-35b', '--mode', 'limits'), ('--qwen4-35b', '--mtp-suffix')):
+            with self.subTest(flags=flags), self.assertRaises(SystemExit):
+                self.invoke('--max-prefill', '4096', *flags)
+        self.assertFalse(self.servers)
 
     def test_qwen4_mismatched_request(self):
         self.qwen4_model()
@@ -474,6 +506,17 @@ class RunnerContractTest(unittest.TestCase):
 
 
 class EvidenceHelpersTest(unittest.TestCase):
+    def test_4096_requires_one_complete_unambiguous_report(self):
+        legacy = '[q4t][budget]   => max_len=17664 max_seq=1\n'
+        line = ('[q4t][capacity] requested_max_len=17664 requested_max_seq=1 '
+                'requested_max_prefill=4096 effective_max_len=17664 effective_max_seq=1 '
+                'effective_max_prefill=4096 budget_feasible=true\n')
+        for report in ('', line * 2, line.replace('requested_max_prefill=4096', ''),
+                       line.replace('requested_max_prefill=4096', 'requested_max_prefill=8192'),
+                       line.replace(' effective_max_prefill=', ' effective_max_prefill=8192 effective_max_prefill=')):
+            with self.subTest(report=report):
+                self.assertFalse(runner.capacity_evidence(legacy + report, 17664, 4096)['matches_requested'])
+
     def test_capacity_unknown_duplicate_or_reduced_is_not_accepted(self):
         for text in ['', '[q4t][budget]   => max_len=1024 max_seq=1',
                      '[q4t][budget]   => max_len=4096 max_seq=1\n' * 2]:

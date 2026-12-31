@@ -340,6 +340,12 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+In the paired workspace, `tools/evalscope/run_acceptance.py` defaults to
+8192 prefill tokens. For 35B performance or quality without speculation,
+use `--qwen4-35b --max-prefill 4096` to exercise the smaller workspace.
+The runner checks both requested and effective capacities before sending
+requests. Compare timings only within the same capacity and client schedule.
+
 Run `python3 -IB docs/evidence/qwen4-35b-wide-repair-20261231/verify.py`
 in the paired workspace to replay the 35B prefill pilot and its stop decision.
 The checker compares the two repair layouts using the recorded counts of
