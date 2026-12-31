@@ -251,6 +251,12 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay ordinary 35B inference with staged KV writes, run
+`python3 -IB docs/evidence/qwen4-35b-kv-stride-20261231/verify.py` in
+the paired workspace. It checks the timing of cold requests separately
+from cache hits, the saved byte ranges, recovery and output identity.
+It runs offline without loading a model.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
