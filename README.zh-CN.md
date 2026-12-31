@@ -270,6 +270,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-pair-feed-20270101/verify.py`，
+复核无投机 HTTP 计时和单独的 4K 严格对照，覆盖 60 个 GDN 投影。
+该样本不能证明其他输入等价。保留研究历史时可加 `--check-sources ENGINE_ROOT`，
+本机保留的程序用 `--programs DIR` 核对。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-conv-window-20270101/verify.py`，
 复核普通预填的八行卷积，包括输入历史、尾块、状态、HTTP 计时及资源限制。
 保留卷积、超连接与 GDN 研究历史时可加 `--check-sources ENGINE_ROOT`。
