@@ -41,6 +41,32 @@ class StagedKv(unittest.TestCase):
                 with self.subTest(key=key), self.assertRaises(ValueError):
                     check(lambda name: slower if name == key else control)
 
+    def test_readback_fix_scope(self):
+        from hashlib import sha256
+        from unittest.mock import patch
+
+        check = V['check_readback']
+        paths = ['src/server/chat_generation.cpp', 'src/server/prefix_readback.h']
+        content = {p: p.encode() for p in paths}
+        pins = V['READBACK']
+        self.assertEqual(sorted(pins), paths)
+        report = 'PASS 16 cases: 2 optional refusals, 13 fatal, 1 normal\n'
+        with patch.dict(pins, {p: sha256(b).hexdigest() for p, b in content.items()}):
+            check(paths, content.__getitem__, report)
+            for scope in [paths[:1], [*paths, 'src/model/model.cu']]:
+                with self.assertRaises(ValueError):
+                    check(scope, content.__getitem__, report)
+            with self.assertRaises(ValueError):
+                check(paths, lambda path: b'changed', report)
+            with self.assertRaises(ValueError):
+                check(paths, content.__getitem__, report.replace('13 fatal', '0 fatal'))
+
+    def test_readback_does_not_replace_original_measurements(self):
+        self.assertNotEqual(V['CANDIDATE'], V['RECOVERY'])
+        for kind in ('pilot', 'cold'):
+            with self.assertRaises(ValueError):
+                V['pilot'](kind, 0, set(), 'kvstream')
+
     def test_geometry(self):
         check = V['early_transfer']
         early, tail, *_ = check(self.row, self.line)
