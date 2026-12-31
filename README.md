@@ -251,6 +251,16 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the two four-row 35B prefill pilots, run
+`python3 -IB docs/evidence/qwen4-35b-quadstage-20261231/verify.py`
+in the matching workspace. It checks speculation was disabled, compares
+each HTTP request with the strict control and reconstructs both rejections.
+Pass `--check-sources ENGINE_ROOT` with the research branches available to
+check projection sources. With the three retained programs and CUDA
+`cuobjdump`, `--programs DIRECTORY` also verifies the kernel instructions
+and resources in `DIRECTORY/{burst,regquad,asyncquad}-program/q4t`. All
+checks run offline.
+
 To review 35B prefix checksums and cold-start latency, run
 `python3 -IB docs/evidence/qwen4-35b-prefix-burst-20261231/verify.py`
 in the matching workspace. The offline check reconstructs the strict
