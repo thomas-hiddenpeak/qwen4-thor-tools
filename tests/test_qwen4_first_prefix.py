@@ -92,3 +92,14 @@ class FirstChunk(unittest.TestCase):
         for invalid in (data[:-1], data.replace(note, b'0' * 10), data + data):
             with self.assertRaises(ValueError):
                 V['normalized'](invalid, info)
+
+    def test_injected_error_cannot_stand_in_for_partial_write(self):
+        original = ['barriers', 'ranges', 'faults', 'PASS short writes']
+        actual = original[:3] + [
+            'PASS pre-I/O worker failures before and after commit',
+            'PASS pwrite returned 4096/8192 before and after commit, '
+            'unpublished, zero bytes charged after release']
+        V['partial_writes'](original, actual)
+        for lines in [original, actual[:-1], actual[:-1] + [actual[-1].replace('4096', '0')]]:
+            with self.assertRaises(ValueError):
+                V['partial_writes'](original, lines)

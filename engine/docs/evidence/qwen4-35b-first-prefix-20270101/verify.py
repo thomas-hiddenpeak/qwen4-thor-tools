@@ -388,9 +388,16 @@ def validation(after, seen):
     return finish, failed
 
 
+def partial_writes(original, actual):
+    require(actual == original[:3] + [
+        'PASS pre-I/O worker failures before and after commit',
+        'PASS pwrite returned 4096/8192 before and after commit, '
+        'unpublished, zero bytes charged after release'], 'positive partial writes')
+
+
 def host():
     pinned(HERE / 'events.cpp.in',
-           '34e5edf220350eafa2b7ccccfb9287b0bf16d5c0cc7f98e3009e33a0c0fc1a48')
+           'b109accb123ee8d1d4adcb3326a8bb42bfb0cbd0eae632b75144cb8635dd1dd6')
     entries = (HERE / 'cache-contracts.txt').read_text().splitlines()
     cases = [line for line in entries if line.startswith('[PASS] ')]
     require(len(cases) == len(set(cases)) == 33 and
@@ -401,11 +408,14 @@ def host():
             not ready['readiness_dependency'] and ready['block_bytes'] == 8 << 20
             and 0 < ready['buffer_payload_limit_bytes'] <= 32 << 20,
             'cache health or buffer budget')
-    require((HERE / 'cache-events.txt').read_text().splitlines() == [
+    # The old short-write hook actually exits before calling pwrite.
+    original = (HERE / 'cache-events.txt').read_text().splitlines()
+    require(original == [
         'PASS 5 optional refusals and 6 genuine device errors',
         'PASS 5 ordered barriers, 88 early ranges, 6 committed, exact restore',
         'PASS abort, commit failure, cancel, wait, copy, free, layout and record faults',
         'PASS short writes before and after commit remain unpublished'], 'checkpoint faults')
+    partial_writes(original, (HERE / 'cache-partial.txt').read_text().splitlines())
     require((HERE / 'cache-probe.txt').read_text().splitlines() == [
         'PASS canonical offsets, split checks, mutable tail, exact restore',
         'PASS 10 unpublished, mismatched, cancelled and failed writes'], 'staged transfer')
@@ -447,6 +457,10 @@ def programs(root):
            '48f61ce7ac800110840b168ae14613c1e95d13761ac77fe95521065dfab55d54')
     pinned(root / 'firstsave-events.cpp.in',
            '34e5edf220350eafa2b7ccccfb9287b0bf16d5c0cc7f98e3009e33a0c0fc1a48')
+    pinned(root / 'firstsave-partial.cpp.in',
+           'b109accb123ee8d1d4adcb3326a8bb42bfb0cbd0eae632b75144cb8635dd1dd6')
+    pinned(root / 'firstsave-host/partial',
+           '88df5a9be9056bb6ae94849aab8108bbeb8223a16cb097746854b5826effb505')
     pinned(root / 'firstsave-host/contracts',
            'cff0d61ff853cb1de4ba770b2dace6227fe9580f7acb2e103facd7106dca49a1')
     pinned(root / 'firstsave-host/events',
@@ -468,7 +482,7 @@ def programs(root):
     print('Retained programs verified')
 
 
-MANIFEST = '032a035bd296b30d0dbdc3f51b20366a29f923ecaeef7e72a5fa3e4bdbf6de28'
+MANIFEST = 'd7c4be6366b99f3954176d34855ce388ccb6c1b4cb1fe630723a8fc920a2cc09'
 FIVE_MISSES = [(45056, '44K prefix save')]
 
 
