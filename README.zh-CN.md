@@ -188,6 +188,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-gdn-shadow-20261231/verify.py`，
+可复核 35B 普通解码 GDN 输入副本的工作区上限、BF16 无损编码、累加
+顺序、单槽复用与关闭投机的 HTTP 结果。本地保留实测 Git 提交时，
+可加 `--check-sources ENGINE_ROOT` 重建实测的对照和捕获探针源码。
+两种命令均不加载模型。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-vocab-planes-20261231/verify.py`，
 可复核 35B 完整词表投影中的压缩与原始分组地址、通道顺序、实际解码模式、
 HTTP 判定和指令记录。保留实测提交时可加 `--check-sources ENGINE_ROOT`。
