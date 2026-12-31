@@ -1,9 +1,12 @@
 """Rebuild the 35B shared-prefix worker windows from the ordinary HTTP run."""
 
+import argparse
 from hashlib import sha256
+import json
 from pathlib import Path
 import re
 import runpy
+import subprocess
 
 HERE = Path(__file__).resolve().parent
 ORIGINAL = runpy.run_path(str(HERE.parent / 'qwen4-35b-kv-stride-20261231/verify.py'))
@@ -17,6 +20,18 @@ WORKSPACE = '04d24ac73a08b3e62d7cf5076b2edcb2e30f27ba'
 DRIVER = '5471266767b6b3a78b5d023a91d2255cc7673467a7a72e152e8f45f2df0f9fab'
 LENGTHS = [1024, 4096, 8192, 45056]
 PINS = {
+    'cold-medkv-lease.json':
+        'd6f902f20f6a5e7b737c6a2c1a5d224b392ac00f85cf872a2bd0bfda0976f0f9',
+    'cold-medkv-modes.json':
+        '0ce6d4dfe41e742960691fd3b1fdfbd64b71ff8a23df82df2f1d18b7381df7d4',
+    'cold-medkv-queries.jsonl':
+        'ab92606148f39847762887ca3f9f316f3dea3eff258b7fed045ceefc46af05eb',
+    'cold-medkv-result.json':
+        'e140854effe1a81801ab47deaade5013f5aca2953de2562f368e6edc85d7bf11',
+    'cold-medkv-window.json':
+        'dbb409aebe51233d6348b0d2cd471844898746695ffb56b3ce11522624e50b7e',
+    'cold-medkv.json':
+        '14e60e85b11ab6f152b6aa1f2fb8554937ea24c0a240e2f80720f7eb9b093d68',
     'saveobs-trace-lease.json':
         '45531219b4b602cdb1d0abb0534ead010c760ebff1aab739bea4071d25050cb2',
     'saveobs-trace-queries.jsonl':
@@ -71,6 +86,92 @@ def accounting(save):
             'inconsistent slow write count')
 
 
+SCRATCH = runpy.run_path(str(HERE.parent / 'qwen4-35b-row-scratch-20261231/verify.py'))
+CONTROL = ORIGINAL['HERE']
+STORE, SHADOW, Q, TILES, B = (ORIGINAL[name] for name in ('STORE', 'SHADOW', 'Q', 'TILES', 'B'))
+CHECK.PROGRAMS['medkv'] = ('452b31f272c4226f86d10721313e7776fed8e045',
+                            '46663ce38a32ec9ac45ef538fdd6b5ac2c2b7689',
+                            '8eeea10445505f395bea9c2292df4ae025a5f9e334f766b8f7ca54a071667640')
+
+
+def medium_transfer(row, line):
+    match = re.fullmatch(
+        r'\[prefix-kv\] request=(\S+) prefix=(\d+) ready=(\d+) blocks=(\d+) '
+        r'early_bytes=(\d+) tail_bytes=(\d+) early_ms=(\d+\.\d{3}) '
+        r'tail_ms=(\d+\.\d{3}) saved=1', line)
+    require(match and match[1] == row['response_id'], 'KV request identity')
+    length, ready, blocks, early, tail = (int(match[i]) for i in range(2, 7))
+    work, final = float(match[7]), float(match[8])
+    stride = (8 << 20) // 2048
+    total = CHECK.RULES['aligned_bytes'](length)
+    require(length == row['actual_input'] - 1 == 45049
+            and ready == (length // stride - 4) * stride == 24576
+            and ready <= (length - 1) // 8192 * 8192, 'uncommitted KV rows')
+    require(blocks == ready // stride * 10 and early == blocks * (8 << 20)
+            and 0 < tail < total == early + tail, 'staged extent coverage')
+    save = row['cache'][-1]
+    require(save['event'] == 'save' and save['prefix'] == length
+            and save['layout'] == 'target' and save['source'] == 'shared'
+            and save['disk_bytes'] >= total and save['error'] == 'none'
+            and min(work, final) > 0 and abs(save['ms'] - work - final) < .0011,
+            'transfer and pool accounting')
+    return early, tail, work, final
+
+
+def cold_pilot(ids, previous):
+    variant = 'medkv'
+    tag, tiers, count = 'cold-medkv', [45056], 3
+    raw = (CONTROL / 'cold-kvstride.json').read_bytes()
+    require(sha256(raw).hexdigest() == ORIGINAL['PINS']['cold-kvstride.json'],
+            'control HTTP record')
+    base = json.loads(raw)
+    data, info = CHECK.read(tag), CHECK.read(tag + '-modes')
+    CHECK.ordinary(variant, data, info)
+    require(not info['layer_save'] and 'gdn_storage' not in info,
+            'unexpected storage path')
+    require(len(info['early']) == 1, 'unexpected staged transfer count')
+    print('44K early and tail', medium_transfer(data['rows'][0], info['early'][0]))
+    before, after = base['rows'], data['rows']
+    STORE['paired_ids'](before, after, set(), count)
+    STORE['record_ids'](after, ids, count)
+    SHADOW['check_views'](info['views'], count)
+    Q['cache_window'](after)
+    TILES['check_streams'](after)
+    TILES['check_plan'](data, base, True)
+    CHECK.RUN.OLD['cleanup'](data)
+    require(B['ARENA']['peak'](base, data) <= 0 and
+            data['reservation'] == base['reservation'] and
+            data['reservation'][-1]['freed'] == 1289, 'CUDA accounting')
+    rec, port = CHECK.exclusive(tag, 320, [(info['server_pid'], after)], previous)
+    expected = TILES['pilot_command'](tag)
+    expected[-2] = f'{ROOT}/kvstride/.q4t-work/cold-kvstride/http/results.json'
+    argv = list(base['server']['argv'])
+    argv[5] = port
+    require(rec['command'] == [*expected, port] and
+            data['server'] == dict(base['server'], argv=argv), 'HTTP invocation')
+    result = ORIGINAL['decide'](before, after, tiers)
+    require(result == CHECK.read(tag + '-result'), 'pilot arithmetic')
+    return SCRATCH['misses'](result, False)
+
+
+def check_sources(engine):
+    SCRATCH['check_sources'](engine)
+    source = CHECK.PROGRAMS['medkv'][0]
+    path = 'src/server/chat_generation.cpp'
+
+    def git(*args):
+        return subprocess.check_output(['git', '-C', engine, *args])
+
+    changes = git('diff', '--name-only', SCRATCH['COMBO'][0], source, '--',
+                  'src', 'include', 'tools/verify', 'cmake', 'CMakeLists.txt')
+    require(git('rev-parse', source + '^').decode().strip() == SOURCE
+            and changes.decode().splitlines() == [path]
+            and sha256(git('show', source + ':' + path)).hexdigest()
+            == '81103d0d9be1e76c8b1229f3aea55a8aba0400127fb6db69110e69a4bda38686',
+            'unexpected candidate changes')
+    print('verified the medium-prefix schedule against the prior workspace candidate')
+
+
 def verify():
     for name, digest in PINS.items():
         path = (HERE / name) if '/' not in name else (HERE.parent / name)
@@ -118,7 +219,17 @@ def verify():
     print('44K save, left/right pwrite, max gap, left pwrite from 768 MiB (µs):',
           duration, left, right, gap, tail)
     print(classify(duration, left, right))
+    ids = {r['response_id'] for r in rows}
+    misses = cold_pilot(ids, lease['finished']['monotonic'])
+    require(misses == {'45056': ['uncached first token', 'first total', 'save']},
+            'the combined candidate failed the cold 44K gates')
+    print('44K gates', misses)
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check-sources', type=Path, metavar='ENGINE_ROOT')
+    args = parser.parse_args()
     verify()
+    if args.check_sources:
+        check_sources(args.check_sources)

@@ -9,6 +9,23 @@ V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
 
 
 class SaveLatency(unittest.TestCase):
+    def test_staging_keeps_all_bytes_and_both_times(self):
+        line = ('[prefix-kv] request=q prefix=45049 ready=24576 blocks=60 '
+                'early_bytes=503316480 tail_bytes=628563968 early_ms=351.000 '
+                'tail_ms=1600.000 saved=1')
+        save = dict(event='save', prefix=45049, layout='target', source='shared',
+                    disk_bytes=1131884544, error='none', ms=1951.)
+        row = dict(response_id='q', actual_input=45050, cache=[save])
+        self.assertEqual(V['medium_transfer'](row, line),
+                         (503316480, 628563968, 351., 1600.))
+        for old, new in [('24576', '28672'), ('blocks=60', 'blocks=59'),
+                         ('628563968', '628563967'), ('request=q', 'request=p'),
+                         ('saved=1', 'saved=0')]:
+            with self.assertRaises(ValueError):
+                V['medium_transfer'](row, line.replace(old, new))
+        with self.assertRaises(ValueError):
+            V['medium_transfer'](row | dict(cache=[save | dict(ms=1600.)]), line)
+
     def test_clip_and_bin(self):
         # Clipping the left and right crossing intervals gives distinct totals.
         line = ' '.join(f'{i * 10 - 2}' + ('W12' if i >= 16 else 'H')
