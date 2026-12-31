@@ -348,6 +348,13 @@ and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
 In the paired workspace, run
+`python3 -IB docs/evidence/qwen4-35b-compact-rows-20261231/verify.py`
+to check the compact prefill pilot, including all six completions and
+the 1K cold first-token miss. The 200K block counts are projections.
+Use `--check-sources ENGINE_ROOT` with the history of `codex/35b-compact-rows`
+and `codex/35b-decode-capacity`, or `--programs DIR` with the retained binaries.
+
+In the paired workspace, run
 `python3 -IB docs/evidence/qwen4-35b-view-capacity-20261231/verify.py`
 to replay the 16-, 26- and 30-layer GDN comparisons without loading the model.
 Use `--check-sources ENGINE_ROOT` with the history of `codex/35b-decode-capacity`
