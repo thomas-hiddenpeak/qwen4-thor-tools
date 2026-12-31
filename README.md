@@ -251,6 +251,14 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the 35B full-vocabulary projection trial, run
+`python3 -IB docs/evidence/qwen4-35b-vocab-planes-20261231/verify.py`
+in the paired workspace. It checks the compressed and dense group addresses,
+channel order, effective decode mode, HTTP gates and instruction records.
+With the measured commits add `--check-sources ENGINE_ROOT`. With CUDA 13.3
+and the two retained programs at `DIR/{burst,vocabplanes}-program/q4t`,
+add `--programs DIR` to repeat the static disassembly.
+
 To replay the ordinary 35B GDN input layout experiment, run
 `python3 -IB docs/evidence/qwen4-35b-gdn-stripe-20261231/verify.py`
 in the paired workspace. It checks the eight-row QKV and Z mapping,
