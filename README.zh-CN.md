@@ -187,6 +187,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 超连接下投影与 GDN 还原试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-gdn-mix-20261231/verify.py`，
+可复核普通 HTTP、租约、计算块覆盖及 128 至 8192 行的工作区间隔。
+保留各研究提交时可加 `--check-sources ENGINE_ROOT`，有 CUDA 13.3
+的 `cuobjdump` 和 `DIR/gdnmix-program/q4t` 时可加 `--programs DIR`。
+离线检查不能证明计算块实际重叠或数值等价。
+
 在 35B GDN 预填直接读取试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-gdn-direct-20261231/verify.py`，
 可复核六对普通 HTTP 请求、资源记账和裁决，并在 CPU 上重建分块索引。

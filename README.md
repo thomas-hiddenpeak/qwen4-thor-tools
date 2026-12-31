@@ -251,6 +251,14 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the ordinary 35B HC down projection and GDN restore trial, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-mix-20261231/verify.py` in the
+matching workspace. It checks HTTP, the lease, block coverage and workspace
+separation for 128 to 8,192 rows. Add `--check-sources ENGINE_ROOT` with the
+research commits available, or `--programs DIR` with CUDA 13.3 `cuobjdump`
+and `DIR/gdnmix-program/q4t`. The offline checks cannot establish actual
+block overlap or numerical equivalence.
+
 To verify the 35B GDN direct prefill reads, run
 `python3 -IB docs/evidence/qwen4-35b-gdn-direct-20261231/verify.py`
 in the matching workspace. It checks the six ordinary HTTP pairs, resource
