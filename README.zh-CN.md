@@ -211,6 +211,11 @@ GDN 与常驻专家预填实验在配套工作区执行
 该选项要求单槽、预填 8192、长度 208896、原分词器、关闭全部投机。
 默认 Flash 回放仍单独处理。Nsight Systems 只用于开发，原始追踪文件
 保留在本机。对外速度使用未插桩实测。
+在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-decode-timeline-20261231/verify.py`，
+核对原始请求、GPU 独占记录和 255 步普通解码。持有原始私有导出时，
+附加 `--trace PATH/trace.sqlite` 可逐步复算并检查显存申请与空档的重合。
+仅凭重合时长无法确定优化收益。
 
 在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
