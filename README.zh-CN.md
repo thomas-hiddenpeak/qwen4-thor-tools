@@ -225,6 +225,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 和主机替身在全新目录编译两版的释放路径。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-save-latency-20261231/verify.py`，
+可复核已通过五档的 35B 程序首次保存前缀的耗时。离线检查原始 HTTP
+身份、摘要与写入重叠时间，按采样区间两端分别估算工作进程停留在
+`pwrite` 的时间。另核对未通过的 44K 分段写入先导中所有字节和两段耗时。
+在包含研究提交的可信仓库上，附加 `--check-sources ENGINE_ROOT` 核对源码差异。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。

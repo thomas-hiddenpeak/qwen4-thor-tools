@@ -295,6 +295,14 @@ clone containing the research commits, add `--check-sources ENGINE_ROOT`
 and optionally `--ownership ENGINE_ROOT/.q4t-work/owner-check` to compile
 the two ownership paths with g++-14 and a host stub in a new directory.
 
+To inspect cold prefix saves on the qualified 35B binary, run
+`python3 -IB docs/evidence/qwen4-35b-save-latency-20261231/verify.py`
+in the paired workspace. The replay checks the original HTTP identities,
+overlapping hash and write timing, and two estimates of worker time in
+`pwrite`. It also verifies all bytes and both parts of the write time for
+the rejected 44K staged-write trial. Add `--check-sources ENGINE_ROOT` to
+check the candidate changes in a trusted clone with the research commits.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
