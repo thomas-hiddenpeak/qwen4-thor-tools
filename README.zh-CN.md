@@ -188,6 +188,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-vocab-planes-20261231/verify.py`，
+可复核 35B 完整词表投影中的压缩与原始分组地址、通道顺序、实际解码模式、
+HTTP 判定和指令记录。保留实测提交时可加 `--check-sources ENGINE_ROOT`。
+有 CUDA 13.3 和 `DIR/{burst,vocabplanes}-program/q4t` 两个实测程序时，
+可加 `--programs DIR` 重新反汇编。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-gdn-stripe-20261231/verify.py`，
 可复核 35B GDN 的 QKV 与 Z 八行映射、有序递推和关闭投机的六条 HTTP 请求。
 保留两份研究提交时用 `--check-sources ENGINE_ROOT` 核对源码。
