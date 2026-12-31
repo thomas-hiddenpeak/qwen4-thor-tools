@@ -348,6 +348,15 @@ and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
 In the paired workspace, run
+`python3 -IB docs/evidence/qwen4-35b-hc-feed-20270101/verify.py`
+to replay the ordinary single-row hyperconnection study and the combined
+30-layer GDN layout. The checker separates the two pilots and rejects
+speculation in either the requested or the effective server mode. For
+source checks, add `--check-sources ENGINE_ROOT` with the history of
+`codex/35b-hc-feed` and `codex/35b-decode-capacity`. Use `--programs DIR`
+for the retained local programs.
+
+In the paired workspace, run
 `python3 -IB docs/evidence/qwen4-35b-gdn-pair-20270101/verify.py`
 to check the non-speculative QKV/Z pilot and its two ordered projections.
 The replay retains both 4K misses and all cache waits. The finite sample
