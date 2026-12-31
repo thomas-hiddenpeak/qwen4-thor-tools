@@ -100,6 +100,14 @@ def capacity_evidence(log, requested_max_len, max_prefill=8192):
         valid = (len(explicit) == 1 and len(fields) == len(pairs) and
                  effective == requested and reported == requested and
                  fields.get('budget_feasible') in ('true', 'not_evaluated'))
+        if max_prefill == 4096:
+            # This profile requires the explicit 35B admission report.
+            # The permissive legacy reader skips empty or malformed fields.
+            valid = (valid and log.count('[q4t][capacity]') == 1 and
+                     explicit[0].split() == [f'{k}={v}' for k, v in pairs] and
+                     all(fields[f'{kind}_{k}'] == str(v)
+                         for kind in ('requested', 'effective') for k, v in requested.items()) and
+                     fields.get('budget_enabled') == '1' and fields['budget_feasible'] == 'true')
         return {'requested': requested, 'effective': effective,
                 'reported_requested': reported, 'source': 'server effective capacity report',
                 'matches_requested': valid, 'budget_enabled': fields.get('budget_enabled'),

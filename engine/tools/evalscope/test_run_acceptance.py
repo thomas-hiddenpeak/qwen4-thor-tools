@@ -510,8 +510,15 @@ class EvidenceHelpersTest(unittest.TestCase):
         legacy = '[q4t][budget]   => max_len=17664 max_seq=1\n'
         line = ('[q4t][capacity] requested_max_len=17664 requested_max_seq=1 '
                 'requested_max_prefill=4096 effective_max_len=17664 effective_max_seq=1 '
-                'effective_max_prefill=4096 budget_feasible=true\n')
+                'effective_max_prefill=4096 budget_enabled=1 budget_feasible=true\n')
+        self.assertTrue(runner.capacity_evidence(line, 17664, 4096)['matches_requested'])
         for report in ('', line * 2, line.replace('requested_max_prefill=4096', ''),
+                       line + '[q4t][capacity] \n',
+                       line.replace('budget_enabled=1', 'budget_enabled='),
+                       line.replace('budget_enabled=1', 'budget_enabled=0'),
+                       line.replace('budget_feasible=true', 'budget_feasible=not_evaluated'),
+                       line.replace('effective_max_prefill=4096', 'effective_max_prefill=4_096'),
+                       line.replace('budget_enabled=1', 'budget_enabled= budget_enabled=1'),
                        line.replace('requested_max_prefill=4096', 'requested_max_prefill=8192'),
                        line.replace(' effective_max_prefill=', ' effective_max_prefill=8192 effective_max_prefill=')):
             with self.subTest(report=report):

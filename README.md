@@ -343,8 +343,17 @@ the linked kernels. The offline checks require neither a GPU nor weights.
 In the paired workspace, `tools/evalscope/run_acceptance.py` defaults to
 8192 prefill tokens. For 35B performance or quality without speculation,
 use `--qwen4-35b --max-prefill 4096` to exercise the smaller workspace.
-The runner checks both requested and effective capacities before sending
-requests. Compare timings only within the same capacity and client schedule.
+The 4096 profile requires one explicit server report with matching requested
+and effective capacities and a successful budget check before sending requests.
+Compare timings only within the same capacity and client schedule.
+
+In the paired workspace, run
+`python3 -IB docs/evidence/qwen4-35b-view-capacity-20261231/verify.py`
+to replay the 16-, 26- and 30-layer GDN comparisons without loading the model.
+Use `--check-sources ENGINE_ROOT` with the history of `codex/35b-decode-capacity`
+or `--programs DIR` with the retained programs. The checker separates the
+short pilots from the five-tier comparison and verifies the 4096-token
+prefix boundary, the saved bytes and the two long-context restores.
 
 Run `python3 -IB docs/evidence/qwen4-35b-wide-repair-20261231/verify.py`
 in the paired workspace to replay the 35B prefill pilot and its stop decision.
