@@ -270,6 +270,13 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-operand-order-20270101/verify.py`，
+复核 35B 有序投影试验。比对六条普通请求与实测对照，包括缓存等待和流式字节分词序号，
+另查静态操作数复用。复核成功表示候选按原门槛停止。
+保留研究提交时可用 `--check-sources ENGINE_ROOT`，保留原程序和 CUDA 13.3
+cuobjdump 时可用 `--programs DIR`。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-ordered-prefix-20270101/verify.py`，
 复核 35B 的无投机解码、CPU 对照、11 项检索、五档 HTTP 和 490 个提前写入的 KV 块。
 对齐后实写量、逻辑计费及整段耗时分别检查。保留实测与修正提交时可用

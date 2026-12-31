@@ -347,6 +347,14 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-operand-order-20270101/verify.py`
+in the paired workspace to reproduce the 35B ordered projection decision.
+It compares six ordinary requests with their measured controls, including
+cache waits and byte ranks, and checks static operand reuse. A successful
+replay confirms the candidate missed the pilot gates. Use
+`--check-sources ENGINE_ROOT` with the retained study commit or
+`--programs DIR` with the original binaries and CUDA 13.3 cuobjdump.
+
 Run `python3 -IB docs/evidence/qwen4-35b-ordered-prefix-20270101/verify.py`
 in the paired workspace to replay the non-speculative 35B study. It
 checks ordinary decode, the CPU comparison, 11 retrievals, all five
