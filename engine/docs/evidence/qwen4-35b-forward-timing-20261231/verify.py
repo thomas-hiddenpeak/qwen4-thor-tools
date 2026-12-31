@@ -64,7 +64,14 @@ def host_result(host):
             'abort and follow-up')
 
 
+def check_reservation(events, control):
+    require(events and events == control and events[-1]['finalized']
+            and events[-1]['freed'] == events[-1]['count'] and
+            events[-1]['handed_live'] == 0, 'startup reservation cleanup')
+
+
 def ordinary(run, base):
+    check_reservation(run['reservation'], base['reservation'])
     require(run['exit'] == dict(base['exit'], completed=1) and len(run['rows']) == 1,
             'only one completed request')
     row, control = run['rows'][0], base['rows'][0]
@@ -104,7 +111,14 @@ def read(name):
     return json.loads((HERE / (name + '.json')).read_bytes())
 
 
-def check_pids(samples, server):
+def check_pids(samples, server, timing, window):
+    times = [q['monotonic'] for q in samples]
+    require(times and window[0]['monotonic'] <= times[0] and
+            times[-1] <= window[1]['monotonic'] and
+            all(a < b for a, b in zip(times, times[1:])), 'sample window')
+    active = [q for q in samples if timing['start_monotonic_seconds'] <= q['monotonic']
+              <= timing['end_monotonic_seconds']]
+    require(active and all(q['pids'] == [server] for q in active), 'HTTP process')
     require(type(server) is int and server > 0 and samples and not samples[0]['pids']
             and not samples[-1]['pids'] and any(q['pids'] == [server] for q in samples)
             and all(q['pids'] in ([], [server]) for q in samples), 'server process')
@@ -133,7 +147,7 @@ def verify():
     queries = [json.loads(s) for s in samples.splitlines()]
     require(sha256(samples).hexdigest() == lease['retained_samples_sha256']
             and len(queries) == lease['retained_samples'], 'NVML count')
-    check_pids(queries, identity['server_pid'])
+    check_pids(queries, identity['server_pid'], row['timing'], read('window'))
     monitor = runpy.run_path(str(ROOT / 'tools/evalscope/nvml_process_query.py'))
     monitor['verify_lease_samples'](lease, queries)
     print('Forward timing cleanup, isolated host failures and ordinary Thor HTTP verified')

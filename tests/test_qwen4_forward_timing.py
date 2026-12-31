@@ -39,11 +39,31 @@ class Timing(unittest.TestCase):
                 check(lease, [first, dict(last, **change)], span)
 
     def test_process(self):
-        check = V['check_pids']
-        check([dict(pids=p) for p in ([], [4], [])], 4)
-        for pids in (([], []), ([], [4, 5], []), ([4], []), ([], [4])):
+        def check(pids, start=1.5, end=2.5):
+            V['check_pids']([dict(pids=p, monotonic=i) for i, p in enumerate(pids)], 4,
+                            dict(start_monotonic_seconds=start, end_monotonic_seconds=end),
+                            [dict(monotonic=0.), dict(monotonic=4.)])
+
+        check([[], [4], [4], []])
+        for pids in (([], []), ([], [4], [], []), ([], [], [4, 5], []),
+                     ([4], [], [4], []), ([], [], [4], [4])):
             with self.subTest(pids=pids), self.assertRaises(ValueError):
-                check([dict(pids=p) for p in pids], 4)
+                check(pids)
+        with self.assertRaisesRegex(ValueError, 'HTTP process'):
+            check([[], [4], [4], []], 1.2, 1.8)
+        with self.assertRaisesRegex(ValueError, 'HTTP process'):
+            check([[], [4], [], []], .9, 2.1)
+
+    def test_reservation(self):
+        final = dict(finalized=True, freed=1289, count=1289, handed_live=0)
+        check = V['check_reservation']
+        check([final], [final])
+        for change in (dict(finalized=False), dict(freed=1288), dict(handed_live=1)):
+            broken = dict(final, **change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check([broken], [final])
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check([broken], [broken])
 
     def test_host_only(self):
         host = dict(model='Thor', arch='aarch64', links=['libcudart.so'])
