@@ -251,6 +251,12 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To check that diagnostic CUDA events are released after an interrupted
+forward pass, run
+`python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
+in the paired workspace. It replays the host failure tests and the diagnostic
+records from one ordinary Thor HTTP request. It needs no GPU.
+
 To verify the 35B GDN input views used during ordinary decoding, run
 `python3 -IB docs/evidence/qwen4-35b-gdn-shadow-20261231/verify.py`
 in the paired workspace. It checks the workspace limit, lossless BF16
