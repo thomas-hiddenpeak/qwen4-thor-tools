@@ -24,6 +24,14 @@ class PrefixWaits(unittest.TestCase):
         lines.extend(' '.join(str(row[key]) for key in V['FIELDS']) for row in rows)
         return V['windows']('\n'.join(lines), paired, self.ranges)
 
+    def test_unregistered_run_or_missing_file(self):
+        expected = {'observer.cpp.in', 'host.json'} | {
+            f'{run}-{part}.txt' for run in V['RUNS'] for part in ('windows', 'timing')}
+        self.assertEqual(V['inventory'](expected | {'verify.py', 'README.md'}), expected)
+        for files in (expected | {'A3-windows.txt'}, expected - {'B2-timing.txt'}):
+            with self.assertRaises(ValueError):
+                V['inventory'](files)
+
     def test_coverage_and_legs(self):
         self.assertEqual(self.parse(self.rows), self.rows)
         self.assertEqual(self.parse(self.rows[::2], False), self.rows[::2])

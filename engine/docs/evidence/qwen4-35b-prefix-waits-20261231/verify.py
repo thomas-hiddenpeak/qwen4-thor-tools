@@ -82,11 +82,18 @@ def timing(text, rows):
     return save
 
 
+def inventory(names):
+    expected = {'observer.cpp.in', 'host.json'} | {
+        f'{run}-{part}.txt' for run in RUNS for part in ('windows', 'timing')}
+    other = {'README.md', 'verify.py', 'SHA256SUMS', 'change-validation.json', '__pycache__'}
+    check(set(names) - other == expected, 'unexpected or absent diagnostic artifact')
+    return expected
+
+
 def main():
     manifest = HERE / 'SHA256SUMS'
     check(digest(manifest) == PIN, 'manifest')
-    expected = {'observer.cpp.in', 'host.json'} | {
-        f'{run}-{part}.txt' for run in RUNS for part in ('windows', 'timing')}
+    expected = inventory(p.name for p in HERE.iterdir())
     for line in manifest.read_text().splitlines():
         sha, file = line.split()
         check(file in expected and digest(HERE / file) == sha, file)
