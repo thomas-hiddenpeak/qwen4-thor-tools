@@ -260,6 +260,7 @@
 100644	000a559b8bb988b9e6ccfc116f306fc4c57e4593	79240d08e629d8abeb9efd6aa12720090ad69d1c676b2b5fb2ac8fa128f475db	docs/evidence/qwen4-35b-hc-stage-20261231/verify.py	engine/docs/evidence/qwen4-35b-hc-stage-20261231/verify.py
 100644	f30849c1544b059106c89711afa158246ef353de	13ebeec50dfd33aeb4573f576b1d4e1ca3a274716cd5e030263ceac4a05621d6	docs/evidence/qwen4-35b-inject-20261230/verify.py	engine/docs/evidence/qwen4-35b-inject-20261230/verify.py
 100644	37a75d64288bab08eb985e8939d2b0c4500deaff	8de7eb5403ae9af8a30e30f0c42fcae165e434a7ed178f03c42ba0f1b5e84894	docs/evidence/qwen4-35b-joint-20261230/verify.py	engine/docs/evidence/qwen4-35b-joint-20261230/verify.py
+100644	27283987ae91ab7dc65bcd7a318b7a718e5a02f4	f64d137090170a504a2fe357496bf74cb4f4069d7b962e5b6762a8a0b7b809fa	docs/evidence/qwen4-35b-known-rows-20270101/verify.py	engine/docs/evidence/qwen4-35b-known-rows-20270101/verify.py
 100644	3a1901114a4171a0d64e652f7c1241e68398d0bf	1a122d1f2f4c7017c3ea322fb77d519d5ec3b94d2f5a8795b8e112d9672c01f9	docs/evidence/qwen4-35b-kv-stride-20261231/verify.py	engine/docs/evidence/qwen4-35b-kv-stride-20261231/verify.py
 100644	ed44fe5886246299b0523d5581fb2f5ab102f122	9c046f98c0f3b970b09b3730dc82969d6a20b91b21b9171c1dd9d146b899e417	docs/evidence/qwen4-35b-layer-save-20261231/verify.py	engine/docs/evidence/qwen4-35b-layer-save-20261231/verify.py
 100644	dcb4e3ee2a29907556444455b445d499f6f64143	49eb7eddc12d20b52cd344e58722377826b00fd3ea5e1929496f96726b7a189c	docs/evidence/qwen4-35b-live-keys-20261231/verify.py	engine/docs/evidence/qwen4-35b-live-keys-20261231/verify.py

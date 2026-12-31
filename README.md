@@ -348,6 +348,14 @@ and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
 In the paired workspace, run
+`python3 -IB docs/evidence/qwen4-35b-known-rows-20270101/verify.py`
+to replay the non-speculative GDN study. It checks prompt boundaries, the
+observed device comparisons, retrieval, 200K index staging and five HTTP tiers.
+For source checks, use `--check-sources ENGINE_ROOT` with the history of
+`codex/35b-gdn-known-rows` and `codex/35b-decode-capacity`.
+Use `--programs DIR` to verify the retained local artifacts.
+
+In the paired workspace, run
 `python3 -IB docs/evidence/qwen4-35b-compact-rows-20261231/verify.py`
 to check the compact prefill pilot, including all six completions and
 the 1K cold first-token miss. The 200K block counts are projections.
