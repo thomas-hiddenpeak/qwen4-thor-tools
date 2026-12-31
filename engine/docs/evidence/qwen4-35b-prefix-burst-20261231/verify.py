@@ -4,6 +4,7 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 import json
+import math
 import re
 import runpy
 
@@ -414,6 +415,34 @@ def natural_gains(before, after):
     return misses
 
 
+def natural_cache(data, seen):
+    events = data['server']['cache']
+    offset = 0
+    for row in data['rows']:
+        q = row['q4t']
+        request = q['request_id']
+        require(request and request not in seen, 'natural request reused')
+        seen.add(request)
+        if row['length'] == 1024:
+            continue
+        require(offset + 2 <= len(events), 'missing natural cache events')
+        elapsed = 0.0
+        for name, source, prefix in [('restore', 'session', 0),
+                                     ('save', 'shared', q['prompt_tokens'] - 1)]:
+            entry = events[offset]
+            ms = float(entry['ms'])
+            require(entry['event'] == name and entry['request'] == request
+                    and entry['layout'] == 'target' and entry['source'] == source
+                    and entry['error'] == 'none' and entry['prefix'] == str(prefix)
+                    and math.isfinite(ms) and ms >= 0 and (name == 'restore' or ms > 0),
+                    'natural cache identity or duration')
+            elapsed += ms
+            offset += 1
+        require(math.isfinite(q['first_s']) and elapsed < q['first_s'] * 1000,
+                'natural cache outside first token window')
+    require(offset == len(events), 'extra natural cache events')
+
+
 def natural(previous, ids):
     before, after = RUN.read('natural'), read('natural')
     info = read('natural-modes')
@@ -440,18 +469,10 @@ def natural(previous, ids):
             and sorted(info['projections']) == sorted(CHECK.BASE['ARENA']['PROJECTIONS'])
             and info['storage'] == [CHECK.PRIOR['STORAGE'] + '1'] and not info['preallocated']
             and info['server_log_sha256'] == server['server_log'] == 'b6b8192de0cc8a9ac80781f07a079f70b05a1bc3da396680547403080787a94b'
-            and not ids.intersection(r['q4t']['request_id'] for r in after['rows']),
+            and not info['layer_save'],
             'natural mode, process or peak')
-    writes = [ev for ev in server['cache'] if ev['event'] == 'save']
-    prompts = [row for row in after['rows'] if row['length'] > 1024]
-    require(len(prompts) == len(writes) == 10, 'prompt writes')
-    require(not info['layer_save'], 'unexpected layer writes')
-    for data, entry in zip(prompts, writes, strict=True):
-        q = data['q4t']
-        require(entry['request'] == q['request_id'] and entry['layout'] == 'target'
-                and entry['error'] == 'none' and entry['source'] == 'shared'
-                and 0 < int(entry['prefix']) < q['prompt_tokens']
-                and 0 < float(entry['ms']) < q['first_s'] * 1000, 'natural save identity')
+    natural_cache(before, ids)
+    natural_cache(after, ids)
     require(matched == {1024: {'first_s': False, 'decode_tps': False, 'elapsed_s': False}, 4096: {'first_s': False, 'decode_tps': False, 'elapsed_s': False}, 16384: {'first_s': False, 'decode_tps': False, 'elapsed_s': False}}, 'plain vLLM comparison')
     misses = natural_gains(before['q4t'], after['q4t'])
     print('natural medians vs strict', misses or 'pass', 'vs non-speculative vLLM', matched)

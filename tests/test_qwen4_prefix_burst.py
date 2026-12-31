@@ -110,6 +110,33 @@ class Burst(unittest.TestCase):
                                      else before[n][field])
                     self.assertEqual(gains(before, bad), [[n, reason]])
 
+    def test_both_natural_cache_events_fit_the_request(self):
+        check = V['natural_cache']
+        row = dict(length=4096, q4t=dict(request_id='r', first_s=.25, prompt_tokens=4096))
+        restore = dict(request='r', event='restore', ms='1', source='session',
+                       prefix='0', error='none', layout='target')
+        save = dict(restore, event='save', source='shared', prefix='4095', ms='248')
+
+        def sample(*events):
+            return dict(rows=[row], server=dict(cache=events))
+
+        seen = set()
+        check(sample(restore, save), seen)
+        with self.assertRaises(ValueError):
+            check(sample(restore, save), seen)
+        for events in [[save], [save, restore], [restore, save, save],
+                       [dict(restore, ms='2'), save], [restore, dict(save, ms='0')]]:
+            with self.assertRaises(ValueError):
+                check(sample(*events), set())
+        for change in [dict(ms='999999'), dict(ms='-1'), dict(ms='nan'), dict(ms='inf'),
+                       dict(request='other'), dict(layout='other'), dict(source='other'),
+                       dict(prefix='2'), dict(error='cancelled')]:
+            with self.subTest(change=change):
+                with self.assertRaises(ValueError):
+                    check(sample(dict(restore, **change), save), set())
+                with self.assertRaises(ValueError):
+                    check(sample(restore, dict(save, **change)), set())
+
     def test_actual_slot_mode_and_stage(self):
         candidate = V['CANDIDATE']
         self.assertEqual(V['CHECK'].PROGRAMS['burst'], candidate)
