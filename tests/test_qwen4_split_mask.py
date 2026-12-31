@@ -58,6 +58,15 @@ class SplitMask(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 sample(replaced, 64, 2048, 1024)
 
+    def test_tail_rows_cannot_fill_padded_groups(self):
+        row = ('[split] m=4095 n=1024 k=2048 norm=0.023000 screen=0.105321 repair=0.400000 '
+               'selected=4193280 groups=1048320 batches=4096 tiles=1024')
+        sample = V['sample']
+        self.assertEqual(sample(row, 4095, 2048, 1024)['groups'], 4095 * 256)
+        for excess in (1048321, 1048576):
+            with self.subTest(groups=excess), self.assertRaisesRegex(ValueError, 'repair bounds'):
+                sample(row.replace('groups=1048320', f'groups={excess}'), 4095, 2048, 1024)
+
     def test_resident_path_has_no_separate_repair_measurement(self):
         row = ('[split] m=1024 n=8192 k=256 norm=0.040000 screen=0.900000 repair=0.000000 '
                'selected=0 groups=0 batches=0 tiles=0')

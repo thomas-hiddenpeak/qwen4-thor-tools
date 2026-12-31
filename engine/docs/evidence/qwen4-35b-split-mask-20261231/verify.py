@@ -184,7 +184,7 @@ def sample(line, m, k, n):
         max_tiles = ((m + 63) // 64) * (n // 64)
         require(repair > 0 and 0 <= tiles <= max_tiles
                 and tiles <= batches <= 4 * tiles
-                and tiles + (batches - tiles) * 256 <= groups <= batches * 256
+                and tiles + (batches - tiles) * 256 <= groups <= min(batches * 256, m * (n // 4))
                 and groups <= redo <= min(m * n, 4 * groups)
                 and 4 * groups - redo <= 3 * min(m * (n // 64), 64 * tiles),
                 'inconsistent repair bounds')
