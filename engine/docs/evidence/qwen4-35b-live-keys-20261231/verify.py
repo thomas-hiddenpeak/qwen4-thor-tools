@@ -240,8 +240,15 @@ def five(before, after):
     return result
 
 
+def retrievals(load):
+    name = 'qwen4-35b-perf-20261229/quality.json'
+    raw = load(name)
+    require(sha256(raw).hexdigest() == PREV['REFERENCE_PINS'][name], 'retrieval manifest')
+    return json.loads(raw)
+
+
 def validation(previous, ids):
-    tasks = PROGRAM.OLD['read']('quality')
+    tasks = retrievals(lambda name: (HERE.parent / name).read_bytes())
     servers = []
     ports = []
     for tag, batch in [('small', tasks[:9]), ('long', tasks[9:]), ('performance', None)]:

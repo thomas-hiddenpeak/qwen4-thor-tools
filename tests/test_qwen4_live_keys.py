@@ -8,6 +8,13 @@ V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
 
 
 class LiveKeys(unittest.TestCase):
+    def test_retrieval_ids_cannot_replace_the_task_manifest(self):
+        import json
+        tasks = [dict(id=f'{n}-{p}') for n in (1024, 4096, 8192) for p in (10, 50, 90)]
+        tasks.extend([dict(id='45056-50'), dict(id='204800-50')])
+        with self.assertRaisesRegex(ValueError, 'retrieval manifest'):
+            V['retrievals'](lambda name: json.dumps(tasks).encode())
+
     def test_identity_change_cannot_be_used_as_a_measured_program(self):
         def program(binary, protocol):
             import hashlib
