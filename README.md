@@ -340,6 +340,14 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+For the 35B short-context indexer, run
+`python3 -IB docs/evidence/qwen4-35b-short-index-20261231/verify.py`
+in the paired workspace. It checks the dense and sparse selection boundaries,
+the four-head mapping and the ordinary HTTP decision including cold prefix
+saves. The optional `--check-sources ENGINE_ROOT` needs the engine history
+of `codex/35b-short-index`. The CPU mapping check alone cannot certify GPU
+scores.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
