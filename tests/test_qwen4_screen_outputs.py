@@ -63,6 +63,24 @@ class ScreenOutputs(unittest.TestCase):
             with self.subTest(new=new), self.assertRaises(ValueError):
                 V['output_counts'](rows)
 
+    def test_partial_tile_limits(self):
+        self.assertEqual(V['batch_limits'](4074, 4), (4080, 512))
+        self.assertEqual(V['batch_limits'](4074, 7), (2544, 512))
+        self.assertEqual(V['batch_limits'](129, 7), (96, 16))
+        for four, seven in [(4081, 2544), (4080, 2545)]:
+            rows = checks()
+            rows[0] = rows[0].replace('four=2 seven=2', f'four={four} seven={seven}')
+            with self.subTest(four=four, seven=seven), self.assertRaises(ValueError):
+                V['output_counts'](rows)
+        controls, outputs = samples()
+        controls[1]['m'] = 129
+        outputs[1].update(m=129, scratch=41736, redo=[129 * 2048, 0], multi=16, batches=96)
+        V['check_queue'](controls, outputs)
+        for multi, batches in [(17, 96), (16, 97)]:
+            outputs[1].update(multi=multi, batches=batches)
+            with self.subTest(multi=multi, batches=batches), self.assertRaises(ValueError):
+                V['check_queue'](controls, outputs)
+
     def test_dense_tail_and_scratch(self):
         check = V['check_queue']
         self.assertEqual(check(*samples()), 10 * 128 * 2048)

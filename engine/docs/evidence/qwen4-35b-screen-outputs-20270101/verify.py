@@ -60,10 +60,21 @@ def check_modes(meta, audit=False):
             and bool(meta['output_check']) == audit, 'output screen mode or unexpected check')
 
 
+def batch_limits(rows, group):
+    """Return max batches and multi-batch tiles for a 2048-column output."""
+    full, tail = divmod(rows, 128)
+    groups = (128 + group - 1) // group
+    passes = (128 * groups + 511) // 512
+    last = (tail * groups + 511) // 512
+    return 16 * (full * passes + last), 16 * (full + int(last > 1))
+
+
 def output_counts(lines):
     """Aggregate counts only from the fixed, strictly propagated 4K check."""
     total = {'GDN': [0, 0, 0], 'QSA': [0, 0, 0]}
     extent = 4074 * 2048
+    max_four, _ = batch_limits(4074, 4)
+    max_seven, _ = batch_limits(4074, 7)
     require(len(lines) == 40, 'output projection coverage')
     for layer, line in enumerate(lines):
         found = re.fullmatch(
@@ -71,11 +82,8 @@ def output_counts(lines):
             r'diff=0 selected_diff=0 nonfinite=0 first=-1 four=(\d+) seven=(\d+)', line)
         require(found is not None, 'layer, shape or ordered output differs')
         selected, four, seven = map(int, found.groups())
-        # One 128 by 128 tile has at most 4096 groups of four columns,
-        # or 2432 groups of seven. Each pass consumes 512 groups.
-        tiles = 32 * 16
-        require(0 < selected <= extent and 0 < seven <= four <= 8 * tiles
-                and seven <= 5 * tiles and four <= 2 * seven
+        require(0 < selected <= extent and 0 < seven <= four <= max_four
+                and seven <= max_seven and four <= 2 * seven
                 and four <= selected <= four * 512 * 4 and selected <= seven * 512 * 7,
                 'selection or repair batches outside bounds')
         counts = total['QSA' if layer % 4 == 3 else 'GDN']
@@ -99,6 +107,7 @@ def check_queue(controls, outputs):
         n = 2048
         length = m * n
         tiles = ((m + 127) // 128) * (n // 128)
+        max_batches, max_multi = batch_limits(m, 7)
         require((case['m'], case['label']) == (m, label)
                 and case['k'] == 4096 and case['widths'] == [n, 0]
                 and case['scratch'] == ((m + n + 1) & ~1) * 4 + length // 8
@@ -108,10 +117,12 @@ def check_queue(controls, outputs):
         selected, extra = case['redo']
         multi, batches = case['multi'], case['batches']
         require(0 <= raw <= selected <= length and selected > 0 and unused == extra == 0
-                and 0 <= multi <= tiles and max(1, 2 * multi) <= batches <= tiles + 4 * multi
+                and 0 <= multi <= max_multi and 2 * multi <= batches <= max_batches
+                and 1 <= batches <= tiles + 4 * multi
                 and batches <= selected <= batches * 7 * 512, 'output repair volume')
         if label in ('signed', 'grouped', 'shifted', 'repeated'):
-            require(raw == selected == length and multi == tiles and batches == tiles * 5,
+            require(raw == selected == length and multi == max_multi
+                    and batches == max_batches,
                     'dense output batches')
         total += length
     return total
