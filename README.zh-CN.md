@@ -188,6 +188,11 @@ GDN 与常驻专家预填实验在配套工作区执行
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
+可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
+和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-gdn-shadow-20261231/verify.py`，
 可复核 35B 普通解码 GDN 输入副本的工作区上限、BF16 无损编码、累加
 顺序、单槽复用与关闭投机的 HTTP 结果。本地保留实测 Git 提交时，
