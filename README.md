@@ -251,6 +251,13 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+Run `python3 -IB docs/evidence/qwen4-35b-hc-split-20261231/verify.py`
+in the paired workspace to audit the ordered 35B hyperconnection trial.
+It verifies down and injection output ownership, shared operands, ordinary
+HTTP gates and the two timing samples. With the retained research commits
+add `--check-sources ENGINE_ROOT`. With `DIR/hcsplit-program/q4t` and
+CUDA 13.3 add `--programs DIR` to check compiled kernel resource use.
+
 To replay the 35B GDN column permutation trial, run
 `python3 -IB docs/evidence/qwen4-35b-gdn-xor-20261231/verify.py` in
 the paired workspace. It checks the reduction order, correction lanes,
