@@ -310,6 +310,13 @@ tile indices, register counts and both output store paths. Pass
 `--check-sources ENGINE_ROOT` for the retained Git revisions or
 `--inspect CONTROL CANDIDATE` to compare the original binaries with cuobjdump.
 
+To replay the single-token normalization trial, run
+`python3 -IB docs/evidence/qwen4-35b-norm-read-20261231/verify.py`
+in the paired workspace. The replay checks ordinary decode with MTP off,
+including the slower first 4K request and the two kernels' load order.
+Use `--check-sources ENGINE_ROOT` for retained Git revisions or
+`--inspect CONTROL CANDIDATE` to inspect the original binaries with cuobjdump.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`

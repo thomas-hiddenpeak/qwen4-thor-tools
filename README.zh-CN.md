@@ -238,6 +238,12 @@ GDN 与常驻专家预填实验在配套工作区执行
 `--inspect CONTROL CANDIDATE` 用 cuobjdump 复核两份原始程序。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-norm-read-20261231/verify.py`，
+可离线复核单词元归一化实验。核对范围包括关闭 MTP 的普通解码、变慢的 4K 首条
+请求和两个内核的加载顺序。附加 `--check-sources ENGINE_ROOT` 核对保留的 Git 版本，
+或附加 `--inspect CONTROL CANDIDATE` 用 cuobjdump 检查两份原始程序。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
