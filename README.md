@@ -251,6 +251,14 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To verify the 35B GDN input views used during ordinary decoding, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-shadow-20261231/verify.py`
+in the paired workspace. It checks the workspace limit, lossless BF16
+encoding, order of accumulation, single-slot reuse and the HTTP results
+with speculation disabled. Add `--check-sources ENGINE_ROOT` to reconstruct
+the measured comparison and capture probes from the retained Git commits.
+Neither command loads the model.
+
 To replay the 35B full-vocabulary projection trial, run
 `python3 -IB docs/evidence/qwen4-35b-vocab-planes-20261231/verify.py`
 in the paired workspace. It checks the compressed and dense group addresses,
