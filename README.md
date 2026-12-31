@@ -348,6 +348,14 @@ and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
 In the paired workspace, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-pair-20270101/verify.py`
+to check the non-speculative QKV/Z pilot and its two ordered projections.
+The replay retains both 4K misses and all cache waits. The finite sample
+does not prove general numerical equivalence. With the research history
+of `codex/35b-gdn-pair-screen` and `codex/35b-decode-capacity`, add
+`--check-sources ENGINE_ROOT`. Use `--programs DIR` for local binaries.
+
+In the paired workspace, run
 `python3 -IB docs/evidence/qwen4-35b-known-rows-20270101/verify.py`
 to replay the non-speculative GDN study. It checks prompt boundaries, the
 observed device comparisons, retrieval, 200K index staging and five HTTP tiers.
