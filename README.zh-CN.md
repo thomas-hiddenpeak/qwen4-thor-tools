@@ -250,6 +250,12 @@ GDN 与常驻专家预填实验在配套工作区执行
 附加 `--check-sources ENGINE_ROOT` 核对保留的研究提交。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-waves-20261231/verify.py`，
+可离线复核已完成层的前缀转存。脚本区分首块预填和续算，核对 12 条普通 HTTP
+结果并保留两次 44K 未通过的判定。保有两份研究提交时，可附加
+`--check-sources ENGINE_ROOT` 核对源码。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
