@@ -128,7 +128,8 @@ class Burst(unittest.TestCase):
                        [dict(restore, ms='2'), save], [restore, dict(save, ms='0')]]:
             with self.assertRaises(ValueError):
                 check(sample(*events), set())
-        for change in [dict(ms='999999'), dict(ms='-1'), dict(ms='nan'), dict(ms='inf'),
+        for change in [dict(ms=True), dict(ms=False), dict(ms='999999'),
+                       dict(ms='-1'), dict(ms='nan'), dict(ms='inf'),
                        dict(request='other'), dict(layout='other'), dict(source='other'),
                        dict(prefix='2'), dict(error='cancelled')]:
             with self.subTest(change=change):

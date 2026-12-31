@@ -430,6 +430,7 @@ def natural_cache(data, seen):
         for name, source, prefix in [('restore', 'session', 0),
                                      ('save', 'shared', q['prompt_tokens'] - 1)]:
             entry = events[offset]
+            require(isinstance(entry['ms'], str), 'expected a logged millisecond string')
             ms = float(entry['ms'])
             require(entry['event'] == name and entry['request'] == request
                     and entry['layout'] == 'target' and entry['source'] == source
