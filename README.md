@@ -340,6 +340,13 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-live-keys-20261231/verify.py`
+in the paired workspace to check shared 35B prefix snapshots, numerical
+and retrieval results, and all five HTTP tiers with speculation disabled.
+The 44K save time exceeded the limit. The checker replays the original
+decision offline. For an additional source check, use `--check-sources
+ENGINE_ROOT` with the history of `codex/35b-live-keys` and its controls.
+
 Run `python3 -IB docs/evidence/qwen4-35b-prefix-waits-20261231/verify.py`
 in the paired workspace to replay four host runs of the 35B prefix worker.
 It checks all 564 initial writes and overwrites, the digest and restore

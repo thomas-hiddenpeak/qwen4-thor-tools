@@ -264,6 +264,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-live-keys-20261231/verify.py`，
+可离线复核 35B 共享前缀快照、数值与检索结果及关闭投机的五档 HTTP。
+44K 保存时间超限，复核会重现原判定。另加 `--check-sources ENGINE_ROOT`
+可核对源码，需要本地有 `codex/35b-live-keys` 和对照的历史。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefix-waits-20261231/verify.py`，
 可离线复核 35B 前缀工作进程的四轮主机记录，覆盖首次写入与同位置覆盖的
 全部 564 次调用、摘要和恢复结果及同期磁盘活动。整盘计数无法识别每次
