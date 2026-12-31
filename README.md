@@ -332,6 +332,14 @@ both 44K rejections. The optional `--check-sources ENGINE_ROOT` also
 needs the engine history for `main`, `codex/35b-prefix-waves`,
 `codex/35b-norm-read` and `codex/35b-row-scratch` in the local repository.
 
+Run `python3 -IB docs/evidence/qwen4-35b-prefix-area-20261231/verify.py`
+in the paired workspace to check two ordinary HTTP pilots and the 16
+projection cases at three depths. Both pilots missed their targets with
+MTP disabled. Only the first build has separate model captures. Use
+`--check-sources ENGINE_ROOT` with the history of `codex/35b-prefix-area`.
+With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
+the linked kernels. The offline checks require neither a GPU nor weights.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`

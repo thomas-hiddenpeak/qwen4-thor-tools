@@ -257,6 +257,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 `codex/35b-norm-read` 和 `codex/35b-row-scratch` 的提交历史。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-area-20261231/verify.py`，
+可复核两版普通 HTTP 先导和三种通道宽度的 16 组投影用例。两版在关闭
+MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources ENGINE_ROOT`
+需要本地有 `codex/35b-prefix-area` 的历史。保留程序和 CUDA cuobjdump 时，
+可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
