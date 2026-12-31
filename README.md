@@ -251,7 +251,16 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
-To verify the subsequent GDN recurrence experiment, run
+To verify the 35B GDN direct prefill reads, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-direct-20261231/verify.py`
+in the matching workspace. It checks the six ordinary HTTP pairs, resource
+accounting, the recorded decision and a CPU reconstruction of the tile
+indices. Add `--check-sources ENGINE_ROOT` with the three research commits
+available. With CUDA 13.3 `cuobjdump` and the retained binary at
+`DIR/gdndirect-program/q4t`, add `--programs DIR` to compare static code.
+This does not run the GPU kernel or qualify its numerical output.
+
+To verify the GDN recurrence experiment, run
 `python3 -IB docs/evidence/qwen4-35b-gdn-scan-20261231/verify.py`
 in the matching workspace. It checks both HTTP tiers, including the
 uncached first token, decode, completion time, lease and original storage
