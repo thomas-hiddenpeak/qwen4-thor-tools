@@ -264,6 +264,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-waits-20261231/verify.py`，
+可离线复核 35B 前缀工作进程的四轮主机记录，覆盖首次写入与同位置覆盖的
+全部 564 次调用、摘要和恢复结果及同期磁盘活动。整盘计数无法识别每次
+I/O 的发起者。复核无需 GPU、权重或重新探测磁盘。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-short-index-20261231/verify.py`，
 可核对 35B 短上下文索引的全选和稀疏边界、四头映射及含首次前缀保存的
 普通 HTTP 判定。可选的 `--check-sources ENGINE_ROOT` 需要本地引擎仓有

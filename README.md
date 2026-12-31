@@ -340,6 +340,12 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-prefix-waits-20261231/verify.py`
+in the paired workspace to replay four host runs of the 35B prefix worker.
+It checks all 564 initial writes and overwrites, the digest and restore
+results, and concurrent disk activity. Whole-drive counters cannot identify
+the owner of an I/O request. Replay requires no GPU, weights or disk probe.
+
 For the 35B short-context indexer, run
 `python3 -IB docs/evidence/qwen4-35b-short-index-20261231/verify.py`
 in the paired workspace. It checks the dense and sparse selection boundaries,
