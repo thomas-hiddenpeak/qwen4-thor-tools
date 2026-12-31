@@ -340,6 +340,11 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-row-pair-20261231/verify.py`
+in the paired workspace to replay the ordinary 35B row and index trial
+with the original cache. The optional `--check-sources ENGINE_ROOT` compares
+the row-pair, norm-read and short-index commits listed in the engine report.
+
 Run `python3 -IB docs/evidence/qwen4-35b-prefix-panel-20261231/verify.py`
 in the paired workspace to check ordinary 35B prefill with shared weight
 slices. It compares HTTP outcomes, differential probes and logical reads,
