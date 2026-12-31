@@ -271,6 +271,22 @@ cold latency targets, and instruction reports for the 8- and 12-head
 kernels. With the original executables and CUDA tools, add
 `--inspect CONTROL CANDIDATE` to regenerate both reports without inference.
 
+To trace one recorded 35B request, use the paired workspace and the
+engine's exclusive GPU guard. Invoke `tools/evalscope/profile_http.py`
+with `--qwen4-35b --lengths 4096`, the original `--accepted-run`,
+`--binary`, `--model-dir`, a free loopback `--port` and a new
+`--output` under `.q4t-work/`. Use only trusted local five-tier results
+and the identical executable. This option requires one ordinary slot,
+8192 prefill, 208896 context, the original tokenizer and no speculation.
+The default Flash replay remains separate. Nsight Systems is a developer
+tool. Keep traces private and use uninstrumented runs for speed claims.
+In the paired workspace run
+`python3 -IB docs/evidence/qwen4-35b-decode-timeline-20261231/verify.py`
+to check the recorded request, GPU lease and 255 ordinary decode intervals.
+With the original private export, add `--trace PATH/trace.sqlite` to
+reconstruct every interval and verify allocation overlap. Overlap alone
+does not establish how much time a change would save.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
