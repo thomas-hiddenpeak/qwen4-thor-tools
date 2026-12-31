@@ -340,6 +340,10 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-read-deadline-20261231/verify.py`
+in the paired workspace to check the original timeout misdiagnosis and
+the corrected storage contract. The replay uses only saved host observations.
+
 Run `python3 -IB docs/evidence/qwen4-35b-read-overlap-20261231/verify.py`
 in the paired workspace to check ordinary 35B attention and shared KV reads.
 The replay separates the 200K pilot from the ordered five-tier run and checks

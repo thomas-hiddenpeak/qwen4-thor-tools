@@ -264,6 +264,10 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-read-deadline-20261231/verify.py`，
+可用已保存的主机观测复核原超时误报及修复后的存储合同。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-read-overlap-20261231/verify.py`，
 可复核 35B 普通推理的注意力和共享 KV 读取。回放分别核对 200K 先导、
 同序五档、两次命中、冷请求和主机故障注入。保留候选历史时可加
