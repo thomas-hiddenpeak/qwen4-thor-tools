@@ -251,6 +251,14 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the 35B GDN column permutation trial, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-xor-20261231/verify.py` in
+the paired workspace. It checks the reduction order, correction lanes,
+state mapping and ordinary HTTP results. Use `--check-sources ENGINE_ROOT`
+with the research commits or `--programs DIR` with the retained
+`burst-program`, `gdnscan-program` and `gdnxor-program` directories to
+verify the sources or repeat the static disassembly.
+
 To replay the 35B shared operand experiment, run
 `python3 -IB docs/evidence/qwen4-35b-prefix-plane-20261231/verify.py`
 in the paired workspace. It checks the ordinary HTTP pilot and the nine

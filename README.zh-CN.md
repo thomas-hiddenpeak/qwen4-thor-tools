@@ -187,6 +187,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B GDN 列映射试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-gdn-xor-20261231/verify.py`，
+可复核归并顺序、修正量来源、状态映射和普通 HTTP 结果。保留研究提交时
+可加 `--check-sources ENGINE_ROOT` 核对源码。保留 `burst-program`、
+`gdnscan-program` 和 `gdnxor-program` 目录时可加 `--programs DIR`
+重新反汇编。
+
 在 35B 重算共享操作数试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefix-plane-20261231/verify.py`，
 可复核普通 HTTP 先导与九组算子。共享内存字节数和屏障次数按重算循环
