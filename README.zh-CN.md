@@ -187,6 +187,15 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 四行预填试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-quadstage-20261231/verify.py`，
+可核对两轮先导均关闭投机、逐条比较 HTTP 请求和严格对照，并复算两次
+未通过的原因。本地有研究分支时，加上 `--check-sources ENGINE_ROOT`
+可核对投影源码。保留了三份程序且具备 CUDA `cuobjdump` 时，加上
+`--programs DIRECTORY` 可核对
+`DIRECTORY/{burst,regquad,asyncquad}-program/q4t` 的内核指令和资源。
+全部检查均离线执行。
+
 在 35B 前缀校验试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefix-burst-20261231/verify.py`，
 可离线复核严格程序在两种请求顺序中的缓存进程采样、未命中时的首词延迟、
