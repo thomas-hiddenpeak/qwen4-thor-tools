@@ -340,6 +340,12 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-prefix-panel-20261231/verify.py`
+in the paired workspace to check ordinary 35B prefill with shared weight
+slices. It compares HTTP outcomes, differential probes and logical reads,
+including partial tiles and uneven repair counts. The optional
+`--check-sources ENGINE_ROOT` requires the `codex/35b-prefix-panel` history.
+
 Run `python3 -IB docs/evidence/qwen4-35b-prefix-slot-20261231/verify.py`
 in the paired workspace to replay the isolated 35B prefix transport trial.
 It checks the exact writes, host isolation cases and ordinary 44K rejection.

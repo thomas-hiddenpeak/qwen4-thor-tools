@@ -264,6 +264,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-panel-20261231/verify.py`，
+可复核 35B 普通预填共用权重切片的 HTTP 结果、算子差分与逻辑读取量，
+包括尾块与两组重算批次不齐的情况。可选的 `--check-sources ENGINE_ROOT`
+需要本地有 `codex/35b-prefix-panel` 的提交历史。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefix-slot-20261231/verify.py`，
 可复核 35B 隔离前缀传输试验的实际写入量、主机隔离用例与普通 44K 的
 拒绝结论。另加 `--check-sources ENGINE_ROOT` 需要本地有
