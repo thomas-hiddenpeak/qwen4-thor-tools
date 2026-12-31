@@ -264,6 +264,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-split-mask-20261231/verify.py`，
+可复核 35B 两版普通投影的 HTTP 先导、16 组差分、诊断统计与 44K 停止条件。
+追加 `--check-sources ENGINE_ROOT` 核对两次研究提交。持有本地原程序时
+可用 `--programs DIR` 核对身份，并比较严格版重建前后的可加载段。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-row-pair-20261231/verify.py`，
 可复核 35B 在原缓存路径上的普通单词元与索引组合。追加
 `--check-sources ENGINE_ROOT` 可对照引擎报告中的组合、归一化和短索引提交。
