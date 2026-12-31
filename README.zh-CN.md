@@ -270,6 +270,13 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-screen-outputs-20270101/verify.py`，
+复核 35B 输出投影的两组无投机对照、停损判断、40 组差分和一次 4K 请求的
+150 个矩阵。四列和七列批数来自相同掩码，本轮仅对七列方案计时。
+相对前次研究的增益未达标，诊断后停止。保留研究提交时可用
+`--check-sources ENGINE_ROOT`，本机程序用 `--programs DIR` 核对。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-screen-inputs-20270101/verify.py`，
 复核 35B 无投机预填的注意力查询与门控、共享专家输入投影试验。
 严格版和前一研究版分别比较。检查新增矩阵宽度、30 组投影差分、一条 4K
