@@ -251,6 +251,13 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To verify the ordinary 35B expert routing and activation packing trial,
+run `python3 -IB docs/evidence/qwen4-35b-route-pack-20261231/verify.py`
+in the matching workspace. This offline replay checks the HTTP pilot,
+actual mode, cache, GPU lease and decision for each input length. Add
+`--check-sources ENGINE_ROOT` to check the research commit
+`7445329774d1485084c82d2becf260147571978b` against its base.
+
 To replay the two four-row 35B prefill pilots, run
 `python3 -IB docs/evidence/qwen4-35b-quadstage-20261231/verify.py`
 in the matching workspace. It checks speculation was disabled, compares

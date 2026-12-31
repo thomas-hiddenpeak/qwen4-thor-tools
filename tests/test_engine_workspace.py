@@ -49,7 +49,8 @@ class Workspace(unittest.TestCase):
             return workspace.compose(self.engine, head, ROOT, self.ref, self.members)
 
     def test_qualification_preserves_original_and_comparison(self):
-        self.assertEqual(len(self.members), 7308)
+        self.assertEqual(len(self.members), 7309)
+        self.assertIn('docs/evidence/qwen4-35b-route-pack-20261231/verify.py', self.members)
         self.assertIn('docs/evidence/qwen4-35b-quadstage-20261231/verify.py', self.members)
         self.assertIn('docs/evidence/qwen4-35b-prefix-burst-20261231/verify.py', self.members)
         self.assertIn('docs/evidence/qwen4-35b-layer-save-20261231/verify.py', self.members)
