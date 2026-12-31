@@ -347,6 +347,16 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-screen-outputs-20270101/verify.py`
+in the paired workspace to replay the 35B output projection experiment.
+It checks the stop decision against two controls with speculation disabled,
+40 projection cases and 150 matrices from one 4K request. The four and
+seven column batch counts use the same selection masks. Only the seven
+column version was timed in this trial. The pilot missed the improvement
+required over the preceding experiment, so testing stopped after diagnostics.
+Use `--check-sources ENGINE_ROOT` for research commits and `--programs DIR`
+for retained local binaries.
+
 Run `python3 -IB docs/evidence/qwen4-35b-screen-inputs-20270101/verify.py`
 in the paired workspace to check the ordinary 35B prefill experiment for
 attention queries and gates and the shared expert input. The replay keeps
