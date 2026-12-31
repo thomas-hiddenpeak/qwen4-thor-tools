@@ -251,6 +251,16 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the 35B GDN storage trial with speculation disabled, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-store-20261231/verify.py`
+in the matching workspace. It checks the logical byte count against the
+startup report, the GPU lease, the six HTTP responses and the latency and
+throughput gates. Add `--check-sources ENGINE_ROOT` to check research commit
+`43629986280aa292c0fbd36a04c826ee57f66dd6` against its parent.
+With NumPy and the original local RadixArk weights, `--model-dir DIR`
+recounts the BF16 groups read-only on the CPU. This checks layout counts
+only. Numerical equivalence requires a separate test.
+
 To verify the ordinary 35B expert routing and activation packing trial,
 run `python3 -IB docs/evidence/qwen4-35b-route-pack-20261231/verify.py`
 in the matching workspace. This offline replay checks the HTTP pilot,
