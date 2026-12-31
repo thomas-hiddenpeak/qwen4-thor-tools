@@ -96,6 +96,18 @@ def read(tag):
     return json.loads((HERE / (tag + '.json')).read_bytes())
 
 
+def instructions(chunk):
+    # CUDA 13.3 pads each of these kernels with a self-branch and optional
+    # NOPs. Keep every body instruction regardless of whitespace before ';'.
+    rows = [(int(m[1], 16), m[2].strip()) for m in re.finditer(
+        r'/\*([0-9a-f]{4,6})\*/[ \t]+([^;\n]+);', chunk)]
+    while rows and rows[-1][1] == 'NOP':
+        rows.pop()
+    require(len(rows) >= 2 and rows[-1][1] == f'BRA {rows[-1][0]:#x}'
+            and rows[-2][1] == 'EXIT', 'unexpected kernel tail')
+    return [op for _, op in rows[:-1]]
+
+
 def inspect(binary):
     def dump(*args):
         return subprocess.run(['cuobjdump', *args, binary], capture_output=True,
@@ -114,8 +126,7 @@ def inspect(binary):
         marker = 'Function : ' + name + '\n'
         require(key not in result and sass.count(marker) == 1, 'projection symbol')
         chunk = sass.split(marker)[1].split('Function : ')[0]
-        inst = [m[1].strip() for m in re.finditer(r'/\*[0-9a-f]{4,6}\*/\s+([^;\n]+) ;', chunk)]
-        require(inst, 'missing disassembly')
+        inst = instructions(chunk)
         counts = {}
         for instruction in inst:
             op = re.sub(r'^@!?P\w*\s+', '', instruction).split(' ')[0]

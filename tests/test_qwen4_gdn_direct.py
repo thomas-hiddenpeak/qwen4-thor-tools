@@ -9,6 +9,13 @@ V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
 
 
 class DirectProjection(unittest.TestCase):
+    def test_instruction_padding(self):
+        body = '/*0000*/  BRA 0x20;\n/*0010*/  NOP ;\n/*0020*/  EXIT;\n'
+        tail = '/*0030*/  BRA 0x30 ;\n/*0040*/  NOP;\n'
+        self.assertEqual(V['instructions'](body + tail), ['BRA 0x20', 'NOP', 'EXIT'])
+        with self.assertRaises(ValueError):
+            V['instructions'](body + tail.replace('0x30', '0x10'))
+
     def test_shared_mapping(self):
         self.assertEqual(V['tile_mapping'](), 4096)
         for shape in [(64, 32), (128, 16), (256, 32)]:
