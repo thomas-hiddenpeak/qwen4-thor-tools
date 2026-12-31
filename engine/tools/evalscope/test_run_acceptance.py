@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class RunnerContractTest(unittest.TestCase):
     def setUp(self):
+        (ROOT / '.q4t-work').mkdir(mode=0o700, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(prefix='runner-host-', dir=ROOT / '.q4t-work')
         self.root = Path(self.temp.name)
         self.binary = self.root / 'build/q4t'
