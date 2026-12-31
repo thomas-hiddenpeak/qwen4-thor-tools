@@ -264,6 +264,13 @@ why the candidate was rejected. With both original executables and CUDA
 tools available, add `--inspect CONTROL CANDIDATE` to verify the generated
 instructions. Neither check runs inference.
 
+Run `python3 -IB docs/evidence/qwen4-35b-qsa-heads-20261231/verify.py`
+in the paired workspace to review the eight-head sparse attention pilot.
+The offline check covers every output coordinate, the ordinary decode and
+cold latency targets, and instruction reports for the 8- and 12-head
+kernels. With the original executables and CUDA tools, add
+`--inspect CONTROL CANDIDATE` to regenerate both reports without inference.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
