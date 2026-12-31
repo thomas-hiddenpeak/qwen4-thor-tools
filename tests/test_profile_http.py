@@ -5,7 +5,7 @@ from pathlib import Path
 import runpy
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
@@ -53,6 +53,50 @@ class Profile(unittest.TestCase):
         for pair in ((1, 0), (0, 2), (0, -9), (0, None)):
             with self.assertRaises(RuntimeError):
                 V['check_shutdown'](*pair)
+
+    def test_two_flash_lengths_keep_the_client_command(self):
+        root = self.root
+        (root / 'q4t').write_bytes(b'prompt')
+        (root / 'binary.sha256').write_text(self.digest)
+        (root / 'CMakeCache.txt').touch()
+        (root / 'evalscope-version.txt').write_text('1.12.0')
+        (root / 'exit.json').write_text(json.dumps(dict(http_output_checks_passed=True, server=0)))
+        refs = [dict(r, prompt_sha256=self.digest) for r in self.refs]
+        (root / 'results.json').write_text(json.dumps(refs))
+        for length in (1024, 4096):
+            case = root / f'context-{length}'
+            case.mkdir()
+            (case / 'requests.jsonl').write_text(json.dumps(dict(prompt='prompt')))
+            (case / 'responses.json').write_text(json.dumps(
+                [dict(actual_input=length, prompt_sha256=self.digest)]))
+        out = root / 'build/trace'
+        args = ['profile', '--accepted-run', str(root), '--binary', str(root / 'q4t'),
+                '--model-dir', str(self.model), '--output', str(out), '--lengths', '1024', '4096']
+        commands = []
+
+        def launch(*args, **kwargs):
+            kwargs['stdout'].write('serving on port')
+            kwargs['stdout'].flush()
+            return Mock(returncode=0, poll=Mock(return_value=None))
+
+        def run(argv, **kwargs):
+            if argv[0] != 'nsys':
+                commands.append(argv[:2])
+                (Path(argv[-1]) / 'benchmark_data.db').touch()
+            return Mock(returncode=0)
+
+        choice = dict(delta=dict(content='prompt'), finish_reason='length')
+        main = V['main']
+        with (patch.dict(main.__globals__, ROOT=root), patch('sys.argv', args),
+              patch('subprocess.check_output', return_value=b'fixture'),
+              patch('subprocess.Popen', side_effect=launch), patch('subprocess.run', side_effect=run),
+              patch('pickle.loads', return_value=[dict(choices=[choice])]),
+              patch('sqlite3.connect') as connect):
+            result = connect.return_value.__enter__.return_value.execute.return_value
+            result.fetchall.side_effect = [[(1, n, 256, b'', 1., 2.)] for n in (1024, 4096)]
+            main()
+        self.assertEqual(commands, [[str(root / 'tools/evalscope/.venv/bin/evalscope'), 'perf']] * 2)
+        self.assertTrue(json.loads((out / 'exit.json').read_text())['trace_exports_complete'])
 
     def test_plain_server_only(self):
         self.assertEqual(self.source(self.serve), (self.tokenizer, self.serve[-2:]))

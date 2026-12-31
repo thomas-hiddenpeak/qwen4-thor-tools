@@ -184,10 +184,10 @@ def main():
     shutil.copyfile(__file__, out / 'profile_http.py')
     shutil.copyfile(accepted / 'CMakeCache.txt', out / 'CMakeCache.txt')
     executable = ROOT / 'tools/evalscope/.venv/bin/evalscope'
-    client = [str(executable)]
+    client_argv = [str(executable)]
     version = (accepted / 'evalscope-version.txt').read_bytes()
     if args.qwen4_35b:
-        client, version = checked_client(executable, version, env)
+        client_argv, version = checked_client(executable, version, env)
     (out / 'evalscope-version.txt').write_bytes(version)
     (out / 'nsys-version.txt').write_bytes(subprocess.check_output(['nsys', '--version']))
     if args.qwen4_35b:
@@ -230,7 +230,7 @@ def main():
                 save(case / 'capture-command.json', start)
                 subprocess.run(start, cwd=ROOT, stdout=trace_log,
                                stderr=subprocess.STDOUT, check=True)
-                command = [*client, 'perf',
+                command = [*client_argv, 'perf',
                            '--model', QWEN4 if args.qwen4_35b else 'qwen3.8-flash-next', '--url',
                            f'http://127.0.0.1:{args.port}/v1/chat/completions',
                            '--api', 'openai', '--tokenizer-path', str(tokenizer),
@@ -242,8 +242,8 @@ def main():
                            '--connect-timeout', '30', '--read-timeout', '7200', '--total-timeout', '10800',
                            '--no-test-connection', '--stream', '--outputs-dir', str(case)]
                 save(case / 'command.json', command)
-                with (case / 'client.log').open('w') as client:
-                    subprocess.run(command, cwd=ROOT, env=env, stdout=client,
+                with (case / 'client.log').open('w') as client_log:
+                    subprocess.run(command, cwd=ROOT, env=env, stdout=client_log,
                                    stderr=subprocess.STDOUT, check=True)
                 subprocess.run(['nsys', 'stop', '--session=' + session], cwd=ROOT,
                                stdout=trace_log, stderr=subprocess.STDOUT, check=True)
