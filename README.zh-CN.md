@@ -264,6 +264,14 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-qsa-order-20261231/verify.py`，
+可复核 35B 普通推理注意力试验，包括首版冷首词未通过、诊断驱动失败
+和两次前缀恢复变慢后触发的 200K 停止条件。
+持有原始 Nsight 导出时，可用 `--trace SQLITE` 重建时间线。
+用 `--check-sources ENGINE_ROOT` 和 `--programs DIR` 核对保留的提交与程序。
+这些离线检查无需 GPU 和权重。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-split-mask-20261231/verify.py`，
 可复核 35B 两版普通投影的 HTTP 先导、16 组差分、诊断统计与 44K 停止条件。
 追加 `--check-sources ENGINE_ROOT` 核对两次研究提交。持有本地原程序时

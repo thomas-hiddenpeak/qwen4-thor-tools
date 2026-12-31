@@ -340,6 +340,14 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-qsa-order-20261231/verify.py`
+in the paired workspace to check the ordinary 35B attention trials, including
+the first time-to-first-token regression, the failed diagnostic driver
+and the 200K stop after two slower prefix restores. The optional
+`--trace SQLITE` rebuilds the timeline from the retained local Nsight export.
+Use `--check-sources ENGINE_ROOT` and `--programs DIR` for the retained
+commits and executables. These offline checks need no GPU or weights.
+
 Run `python3 -IB docs/evidence/qwen4-35b-split-mask-20261231/verify.py`
 in the paired workspace to replay both ordinary 35B projection pilots,
 the 16 differential fixtures, the diagnostic counts and the 44K stop.
