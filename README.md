@@ -347,6 +347,15 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-ordered-prefix-20270101/verify.py`
+in the paired workspace to replay the non-speculative 35B study. It
+checks ordinary decode, the CPU comparison, 11 retrievals, all five
+HTTP tiers and the 490 staged KV blocks. It keeps aligned storage,
+logical charges and end-to-end latency separate. Use
+`--check-sources ENGINE_ROOT` for the measured and corrected commits
+and `--programs DIR` to compare the retained binaries byte for byte
+outside the protocol digest and GNU build ID.
+
 Run `python3 -IB docs/evidence/qwen4-35b-screen-outputs-20270101/verify.py`
 in the paired workspace to replay the 35B output projection experiment.
 It checks the stop decision against two controls with speculation disabled,
