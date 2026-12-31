@@ -187,6 +187,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 重算共享操作数试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-plane-20261231/verify.py`，
+可复核普通 HTTP 先导与九组算子。共享内存字节数和屏障次数按重算循环
+的源码推算，不能代表实测硬件流量。保留研究提交时可加
+`--check-sources ENGINE_ROOT`，保留 `peakplane-program` 子目录时可加
+`--programs DIR`。
+
 在 35B 单行超连接预取试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-hc-stage-20261231/verify.py`，
 可分别复算分段计时和关闭投机的 HTTP 结论。保留研究提交时可加

@@ -251,6 +251,14 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the 35B shared operand experiment, run
+`python3 -IB docs/evidence/qwen4-35b-prefix-plane-20261231/verify.py`
+in the paired workspace. It checks the ordinary HTTP pilot and the nine
+operator cases. Shared byte and barrier counts model the correction loop
+in source code. They do not measure device traffic. Optional checks use
+`--check-sources ENGINE_ROOT` with the research commit and `--programs DIR`
+with the retained `peakplane-program` subdirectory.
+
 To replay the 35B single-row hyperconnection prefetch trial, run
 `python3 -IB docs/evidence/qwen4-35b-hc-stage-20261231/verify.py` in
 the matching workspace. It recomputes instrumented timings separately
