@@ -317,6 +317,13 @@ including the slower first 4K request and the two kernels' load order.
 Use `--check-sources ENGINE_ROOT` for retained Git revisions or
 `--inspect CONTROL CANDIDATE` to inspect the original binaries with cuobjdump.
 
+To check the grouped prefix write study, run
+`python3 -IB docs/evidence/qwen4-35b-prefix-groups-20261231/verify.py`
+in the paired workspace. It replays the no-MTP HTTP decision, reconstructs
+the padded write boundaries and reports separate worker wall and CPU times
+from two host fixtures. Add `--check-sources ENGINE_ROOT` to check the
+retained research revisions.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
