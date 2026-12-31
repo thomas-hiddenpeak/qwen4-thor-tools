@@ -303,6 +303,13 @@ overlapping hash and write timing, and two estimates of worker time in
 the rejected 44K staged-write trial. Add `--check-sources ENGINE_ROOT` to
 check the candidate changes in a trusted clone with the research commits.
 
+To replay the 35B prefill trial with 8 rows and 16 columns per thread,
+run `python3 -IB docs/evidence/qwen4-35b-rect-tile-20261231/verify.py`
+in the paired workspace. The offline check covers the HTTP decision,
+tile indices, register counts and both output store paths. Pass
+`--check-sources ENGINE_ROOT` for the retained Git revisions or
+`--inspect CONTROL CANDIDATE` to compare the original binaries with cuobjdump.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
