@@ -270,6 +270,13 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-hc-feed-20270101/verify.py`，
+复核普通单行超连接和组合 30 层 GDN 布局的两次独立先导。
+请求模式或实际服务模式任一开启投机时拒绝通过。保留
+`codex/35b-hc-feed` 和 `codex/35b-decode-capacity` 历史时可加
+`--check-sources ENGINE_ROOT`。本机保留的程序用 `--programs DIR` 核对。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-gdn-pair-20270101/verify.py`，
 复核无投机 QKV/Z 先导和两项有序投影对照。保留 4K 两项未过和全部缓存等待。
 有限样本不能证明普遍数值等价。有 `codex/35b-gdn-pair-screen`
