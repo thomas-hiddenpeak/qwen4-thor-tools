@@ -188,6 +188,11 @@ GDN 与常驻专家预填实验在配套工作区执行
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-kv-stride-20261231/verify.py`，
+可离线复核 35B 普通推理的 KV 分段写入。分别核对冷请求与缓存命中的
+耗时、写入字节范围、恢复结果和输出一致性，无需加载模型。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
