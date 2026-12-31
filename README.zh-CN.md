@@ -199,6 +199,12 @@ GDN 与常驻专家预填实验在配套工作区执行
 复核生成的指令。两项检查均不运行推理。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-qsa-heads-20261231/verify.py`，
+可离线复核八头稀疏注意力先导的全部输出坐标、普通解码和冷请求耗时
+门槛及八头、十二头内核的指令报告。有两份原始程序和 CUDA 工具时，
+可加 `--inspect CONTROL CANDIDATE` 重新生成报告，无需运行推理。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
