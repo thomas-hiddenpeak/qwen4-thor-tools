@@ -263,7 +263,20 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 需要本地有 `codex/35b-prefix-area` 的历史。保留程序和 CUDA cuobjdump 时，
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
+配套工作区的 `tools/evalscope/run_acceptance.py` 默认预填上限为 8192。
+对 35B 无投机性能或质量验收，可加 `--qwen4-35b --max-prefill 4096`
+覆盖较小的工作区。4096 档在发送请求前要求唯一的服务容量报告，
+请求值与实际值必须一致，且内存预算检查通过。
+只用容量与客户端调度相同的记录比较速度。
+
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-view-capacity-20261231/verify.py`，
+可离线复核 16、26、30 层 GDN 对照。保留 `codex/35b-decode-capacity`
+历史时可加 `--check-sources ENGINE_ROOT`，持有实测程序时可加
+`--programs DIR`。工具分别复核短先导和五档对照，检查 4096 词元分块
+的前缀边界、保存字节数及两次长上下文恢复，无需加载模型。
+
+在组合工作区执行
 `python3 -IB docs/evidence/qwen4-35b-wide-repair-20261231/verify.py`，
 可复核 35B 预填先导和停止决定。工具用每组入选坐标的实测数量比较两种
 重算分块，仅统计逻辑读取量。
