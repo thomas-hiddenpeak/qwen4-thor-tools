@@ -251,6 +251,14 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the ordinary 35B GDN input layout experiment, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-stripe-20261231/verify.py`
+in the paired workspace. It checks the eight-row QKV and Z mapping,
+the ordered recurrence and the six HTTP requests with speculation off.
+Use `--check-sources ENGINE_ROOT` with the two research commits or
+`--programs DIR` with CUDA 13.3 and the measured `DIR/gdnstripe-program/q4t`
+to check source or kernel identities. The 1K trial missed two gates.
+
 Run `python3 -IB docs/evidence/qwen4-35b-hc-split-20261231/verify.py`
 in the paired workspace to audit the ordered 35B hyperconnection trial.
 It verifies down and injection output ownership, shared operands, ordinary

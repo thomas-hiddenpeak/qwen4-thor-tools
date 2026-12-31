@@ -188,6 +188,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-gdn-stripe-20261231/verify.py`，
+可复核 35B GDN 的 QKV 与 Z 八行映射、有序递推和关闭投机的六条 HTTP 请求。
+保留两份研究提交时用 `--check-sources ENGINE_ROOT` 核对源码。
+有 CUDA 13.3 和实测程序 `DIR/gdnstripe-program/q4t` 时用
+`--programs DIR` 核对内核。1K 有两项未达标。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-hc-split-20261231/verify.py`，
 可复核 35B 有序超连接的下投影与注入写入范围、共享操作数、普通
 HTTP 门槛和两条计时样本。保留研究提交时可加
