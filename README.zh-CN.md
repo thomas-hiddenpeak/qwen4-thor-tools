@@ -187,6 +187,12 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 普通推理路由与激活打包试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-route-pack-20261231/verify.py`，
+可离线核对 HTTP 先导、实际模式、缓存、GPU 租约和每档裁决。
+加上 `--check-sources ENGINE_ROOT` 可比较研究提交
+`7445329774d1485084c82d2becf260147571978b` 和原始提交。
+
 在 35B 四行预填试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-quadstage-20261231/verify.py`，
 可核对两轮先导均关闭投机、逐条比较 HTTP 请求和严格对照，并复算两次
