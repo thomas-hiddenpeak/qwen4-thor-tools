@@ -347,6 +347,12 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-first-prefix-20270101/verify.py`
+in the paired workspace to replay the first-chunk prefix study. Check
+layer events, incomplete cache writes, ordinary HTTP timings and strict
+4K projection results on a fixed input. Use `--check-sources ENGINE_ROOT`
+with the research history or `--programs DIR` with retained local binaries.
+
 Run `python3 -IB docs/evidence/qwen4-35b-pair-feed-20270101/verify.py`
 in the paired workspace to replay ordinary HTTP timings and the separate
 strict 4K check of 60 GDN projections. This checks a fixed input and
