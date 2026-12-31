@@ -270,6 +270,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-known-rows-20270101/verify.py`，
+复核无投机 GDN 研究的提示边界、实机差分、检索、200K 索引提前保存及五档 HTTP。
+保留 `codex/35b-gdn-known-rows` 与 `codex/35b-decode-capacity` 历史时，
+可加 `--check-sources ENGINE_ROOT`。有本机保留产物时可加 `--programs DIR`。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-compact-rows-20261231/verify.py`，
 可复核紧凑布局的预填先导、六条整段耗时与 1K 冷首词未达标项。
 200K 提前写入块数仅为推算。有 `codex/35b-compact-rows` 与
