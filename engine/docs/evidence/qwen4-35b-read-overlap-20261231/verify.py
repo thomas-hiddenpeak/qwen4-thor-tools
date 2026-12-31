@@ -269,6 +269,10 @@ def check_programs(folder):
     for name, digest in digest_lines('host-programs.sha256').items():
         require(sha256((folder / 'readpipe-host' / name).read_bytes()).hexdigest() == digest, name)
     obs = read(NUMERIC)
+    for name, digest in [('rowpair-program/q4t', PARENT['CANDIDATE'][2]),
+                         ('verify-readpipe.py', obs['driver']),
+                         ('readpipe-program/q4t_text_contracts', obs['contracts'])]:
+        require(sha256((folder / name).read_bytes()).hexdigest() == digest, name)
     for name, digest in [('q4t', CANDIDATE[2]), ('compare', obs['scan_program']),
                          ('score', obs['score_program']), ('q4t_capture_expanded', obs['expanded'])]:
         require(sha256((folder / 'readpipe-program' / name).read_bytes()).hexdigest() == digest, name)
