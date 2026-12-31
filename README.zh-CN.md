@@ -264,6 +264,11 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-wide-repair-20261231/verify.py`，
+可复核 35B 预填先导和停止决定。工具用每组入选坐标的实测数量比较两种
+重算分块，仅统计逻辑读取量。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-read-deadline-20261231/verify.py`，
 可用已保存的主机观测复核原超时误报及修复后的存储合同。
 
