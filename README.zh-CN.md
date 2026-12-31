@@ -187,7 +187,14 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
-在后续 GDN 递推试验的配套工作区执行
+在 35B GDN 预填直接读取试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-gdn-direct-20261231/verify.py`，
+可复核六对普通 HTTP 请求、资源记账和裁决，并在 CPU 上重建分块索引。
+有三份研究提交时可追加 `--check-sources ENGINE_ROOT`。有 CUDA 13.3
+的 `cuobjdump` 和 `DIR/gdndirect-program/q4t` 时，可追加 `--programs DIR`
+核对静态代码。这一步不执行 GPU 内核，不能代替数值验收。
+
+在 GDN 递推试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-gdn-scan-20261231/verify.py`，
 可复核两档 HTTP 未命中首词、解码、整段耗时、租约和原存储统计。
 有两次研究提交时可加 `--check-sources ENGINE_ROOT`。
