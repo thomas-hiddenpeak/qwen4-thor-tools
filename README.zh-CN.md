@@ -264,6 +264,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-short-index-20261231/verify.py`，
+可核对 35B 短上下文索引的全选和稀疏边界、四头映射及含首次前缀保存的
+普通 HTTP 判定。可选的 `--check-sources ENGINE_ROOT` 需要本地引擎仓有
+`codex/35b-short-index` 的历史。CPU 映射核对不能单独证明 GPU 分数正确。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
