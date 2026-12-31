@@ -347,6 +347,17 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-screen-inputs-20270101/verify.py`
+in the paired workspace to check the ordinary 35B prefill experiment for
+attention queries and gates and the shared expert input. The replay keeps
+the strict and previous research comparisons separate. It checks the new
+matrix widths, 30 projection cases, all 110 matrices in one 4K request,
+model outputs, retrieval answers and HTTP timing gates. First token,
+time per decoded token and total latency are compared with the previous
+experiment and the same non-speculative vLLM run. These samples do
+not establish equivalence on arbitrary inputs. Use `--check-sources ENGINE_ROOT`
+for research history and `--programs DIR` with the retained local files.
+
 Run `python3 -IB docs/evidence/qwen4-35b-gdn-panels-20270101/verify.py`
 in the paired workspace to check the ordinary 35B GDN scheduling trial.
 Both cold-start gains missed the 2% incremental gate and both first requests
