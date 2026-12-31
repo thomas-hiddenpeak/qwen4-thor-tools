@@ -347,6 +347,13 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-repair-rows-20270101/verify.py`
+in the paired workspace to compare the 35B repair queues with three
+non-speculative HTTP controls. It replays 45 fixtures and distinguishes
+logical reads from physical traffic. The candidate missed the pilot gates.
+Use `--check-sources ENGINE_ROOT` with the retained study commits or
+`--programs DIR` with the full local study tree and CUDA 13.3 cuobjdump.
+
 Run `python3 -IB docs/evidence/qwen4-35b-operand-order-20270101/verify.py`
 in the paired workspace to reproduce the 35B ordered projection decision.
 It compares six ordinary requests with their measured controls, including
