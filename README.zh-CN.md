@@ -264,6 +264,11 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-row-pair-20261231/verify.py`，
+可复核 35B 在原缓存路径上的普通单词元与索引组合。追加
+`--check-sources ENGINE_ROOT` 可对照引擎报告中的组合、归一化和短索引提交。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefix-panel-20261231/verify.py`，
 可复核 35B 普通预填共用权重切片的 HTTP 结果、算子差分与逻辑读取量，
 包括尾块与两组重算批次不齐的情况。可选的 `--check-sources ENGINE_ROOT`
