@@ -9,6 +9,23 @@ V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
 
 
 class GdnShadow(unittest.TestCase):
+    def test_control_substitution(self):
+        from hashlib import sha256
+        from unittest.mock import patch
+
+        check = V['check_control']
+        expected = {'pilot-burst.json', 'pilot-burst-modes.json', 'cold-burst.json',
+                    'cold-burst-modes.json', 'numeric-burst.json', 'row-mix.cu.in',
+                    'contracts.txt', 'small.json', 'long.json', 'performance.json'}
+        pins = V['CONTROL_PINS']
+        self.assertEqual(set(pins), expected)
+        payload = {key: key.encode() for key in expected}
+        with patch.dict(pins, {k: sha256(v).hexdigest() for k, v in payload.items()}):
+            check(payload.__getitem__)
+            for key in expected:
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
+                    check(lambda name: b'replaced' if name == key else payload[name])
+
     def test_all_codes(self):
         V['check_layout']()
         V['XOR']['check_order']()

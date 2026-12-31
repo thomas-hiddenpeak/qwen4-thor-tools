@@ -91,6 +91,28 @@ PINS = {
 }
 
 
+CONTROL_PINS = {
+    'cold-burst-modes.json':
+        '61a99b0349c222583f16b26ea3ac88885891807f2313d028a433fe9660e1c088',
+    'cold-burst.json':
+        '45ea7319a9f4394cd95486b1ad56c88fab68ba0b43460c0115f382c2374e1bbf',
+    'contracts.txt':
+        '506d839147cdb6aa52c9323b4ed1bb9cc78f4b6320d5eeef3a267b496b5d6b04',
+    'long.json':
+        '1a5f3ab4059527decccfd8832b097d87467ab4933449ccc6d8f9d683827ff13e',
+    'numeric-burst.json':
+        '642541ec913d5e0f33fa30320b38d4f487990af2ca75f324f846b59fa3852198',
+    'performance.json':
+        'a154b41a2c547c4346f61e9d05c925516f08acaa8b084c21bbfa4f481fbb10e8',
+    'pilot-burst-modes.json':
+        'a58d2ba705f21d11612353479b04ab6878f6c9488411a29e23920c5fd6df46a9',
+    'pilot-burst.json':
+        'b92a737ab8c1db93b61572722fc6eeee5f6ecb54d07de46f2aa1ff278ceb4d4b',
+    'row-mix.cu.in':
+        'bdbbf01ec3a1a8533519e73e1c459b72656dcb05f638d29b736412c011084d6a',
+    'small.json':
+        '68373deda4a80fd496efd7759e4281fe74c79f4f702d730c64a4b568f6ba707c',
+}
 PRIOR = Q['PRIOR']
 STORE, CONTROL = PRIOR['STORE'], Q['CONTROL']
 ROOT, RULES, STAGING = TILES['ROOT'], TILES['RULES'], PRIOR['STAGING']
@@ -423,15 +445,18 @@ def validation(previous, ids):
     return result['misses'], lease['finished']['monotonic']
 
 
+def check_control(read_bytes):
+    for name, digest in CONTROL_PINS.items():
+        require(sha256(read_bytes(name)).hexdigest() == digest, name)
+
+
 def verify():
     observed = {p.name for p in HERE.iterdir() if p.name not in
                 {'verify.py', 'README.md', 'SHA256SUMS', 'change-validation.json', '__pycache__'}}
     require(observed == set(PINS), 'evidence scope')
     for name, digest in PINS.items():
         require(sha256((HERE / name).read_bytes()).hexdigest() == digest, name)
-    for name, digest in Q['PINS'].items():
-        if name.startswith('pilot-burst'):
-            require(sha256((CONTROL / name).read_bytes()).hexdigest() == digest, name)
+    check_control(lambda name: (CONTROL / name).read_bytes())
     check_layout()
     XOR['check_order']()
     seen = set()
