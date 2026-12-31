@@ -101,6 +101,23 @@ def check_wire(request, messages, digest):
     return ids['response_id']
 
 
+def checked_client(executable, accepted, env):
+    # Use this exact interpreter for the client too. A relocated entry
+    # point may still have a shebang referencing a different environment.
+    python = str(executable.with_name('python'))
+    version = subprocess.check_output(
+        [python, '-c', 'from importlib.metadata import version; print(version("evalscope"))'],
+        cwd=ROOT, env=env)
+    if not version.strip() or version.strip() != accepted.strip():
+        raise ValueError('Qwen4-35B EvalScope version differs from acceptance')
+    return [python, str(executable)], version
+
+
+def check_shutdown(shutdown, launcher):
+    if shutdown != 0 or launcher != 0:
+        raise RuntimeError('Qwen4-35B profiler or launcher shutdown failed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--accepted-run', type=Path, required=True)
@@ -166,7 +183,12 @@ def main():
     (out / 'worktree.patch').write_bytes(subprocess.check_output(['git', 'diff', 'HEAD'], cwd=ROOT))
     shutil.copyfile(__file__, out / 'profile_http.py')
     shutil.copyfile(accepted / 'CMakeCache.txt', out / 'CMakeCache.txt')
-    shutil.copyfile(accepted / 'evalscope-version.txt', out / 'evalscope-version.txt')
+    executable = ROOT / 'tools/evalscope/.venv/bin/evalscope'
+    client = [str(executable)]
+    version = (accepted / 'evalscope-version.txt').read_bytes()
+    if args.qwen4_35b:
+        client, version = checked_client(executable, version, env)
+    (out / 'evalscope-version.txt').write_bytes(version)
     (out / 'nsys-version.txt').write_bytes(subprocess.check_output(['nsys', '--version']))
     if args.qwen4_35b:
         if any(k.startswith('Q4T_') for k in env):
@@ -208,7 +230,7 @@ def main():
                 save(case / 'capture-command.json', start)
                 subprocess.run(start, cwd=ROOT, stdout=trace_log,
                                stderr=subprocess.STDOUT, check=True)
-                command = [str(ROOT / 'tools/evalscope/.venv/bin/evalscope'), 'perf',
+                command = [*client, 'perf',
                            '--model', QWEN4 if args.qwen4_35b else 'qwen3.8-flash-next', '--url',
                            f'http://127.0.0.1:{args.port}/v1/chat/completions',
                            '--api', 'openai', '--tokenizer-path', str(tokenizer),
@@ -272,8 +294,8 @@ def main():
                                     'shutdown': shutdown.returncode,
                                     'launcher': server.returncode if server else None,
                                     'trace_exports_complete': False})
-    if args.qwen4_35b and shutdown.returncode != 0:
-        raise RuntimeError('Qwen4-35B profiler shutdown failed')
+    if args.qwen4_35b:
+        check_shutdown(shutdown.returncode, server.returncode)
     for length in args.lengths:
         case = out / f'context-{length}'
         with (case / 'export.log').open('w') as log:

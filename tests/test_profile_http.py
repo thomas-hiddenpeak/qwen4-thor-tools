@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
@@ -36,6 +37,22 @@ class Profile(unittest.TestCase):
             dict(argv=argv, effective_q4t_environment=env or {})))
         return V['qwen4_source'](self.root, self.model,
                                  dict(full_five_tier_completed=complete), self.refs)
+
+    def test_recorded_client_matches_interpreter(self):
+        exe = self.root / 'evalscope'
+        version = b'1.12.0\n'
+        with patch('subprocess.check_output', return_value=version) as probe:
+            client, actual = V['checked_client'](exe, version, {})
+            self.assertEqual(client, [probe.call_args.args[0][0], str(exe)])
+            self.assertEqual(actual, version)
+            with self.assertRaises(ValueError):
+                V['checked_client'](exe, b'1.11.0', {})
+
+    def test_no_export_after_failed_launcher(self):
+        V['check_shutdown'](0, 0)
+        for pair in ((1, 0), (0, 2), (0, -9), (0, None)):
+            with self.assertRaises(RuntimeError):
+                V['check_shutdown'](*pair)
 
     def test_plain_server_only(self):
         self.assertEqual(self.source(self.serve), (self.tokenizer, self.serve[-2:]))
