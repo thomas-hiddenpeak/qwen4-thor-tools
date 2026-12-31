@@ -252,8 +252,9 @@ GDN 与常驻专家预填实验在配套工作区执行
 在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefix-waves-20261231/verify.py`，
 可离线复核已完成层的前缀转存。脚本区分首块预填和续算，核对 12 条普通 HTTP
-结果并保留两次 44K 未通过的判定。保有两份研究提交时，可附加
-`--check-sources ENGINE_ROOT` 核对源码。
+结果并保留两次 44K 未通过的判定。附加 `--check-sources ENGINE_ROOT` 核对源码
+时，本地引擎仓还需包含 `main`、`codex/35b-prefix-waves`、
+`codex/35b-norm-read` 和 `codex/35b-row-scratch` 的提交历史。
 
 在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
