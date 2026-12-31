@@ -187,6 +187,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-hc-split-20261231/verify.py`，
+可复核 35B 有序超连接的下投影与注入写入范围、共享操作数、普通
+HTTP 门槛和两条计时样本。保留研究提交时可加
+`--check-sources ENGINE_ROOT`。有 `DIR/hcsplit-program/q4t`
+和 CUDA 13.3 时可加 `--programs DIR` 核对内核编译资源。
+
 在 35B GDN 列映射试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-gdn-xor-20261231/verify.py`，
 可复核归并顺序、修正量来源、状态映射和普通 HTTP 结果。保留研究提交时
