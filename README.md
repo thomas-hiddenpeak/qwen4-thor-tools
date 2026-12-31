@@ -340,6 +340,13 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-read-overlap-20261231/verify.py`
+in the paired workspace to check ordinary 35B attention and shared KV reads.
+The replay separates the 200K pilot from the ordered five-tier run and checks
+both cache hits, the cold request, and the host fault cases. Use
+`--check-sources ENGINE_ROOT` with the candidate history and `--programs DIR`
+with retained binaries. The replay needs no GPU or weights.
+
 Run `python3 -IB docs/evidence/qwen4-35b-restore-waits-20261231/verify.py`
 in the paired workspace for the 44K and 200K host restore measurements.
 The checker matches each direct read to its enclosing cache call. Copies
