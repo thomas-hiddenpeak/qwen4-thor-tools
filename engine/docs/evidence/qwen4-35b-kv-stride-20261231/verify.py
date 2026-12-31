@@ -32,6 +32,28 @@ def read(tag):
     return json.loads((HERE / (tag + '.json')).read_bytes())
 
 
+RECOVERY = ('2b53a561781d30fe4abf2934cf4722c7f190f009',
+            'fb342590a22cfa289e1882ec66b491004ad37abe',
+            '96af1ed9b83f3b8e88b85d14edbbb3f064accacb6bd5ad99671fd997eba63b23')
+CHECK.PROGRAMS['kvstream'] = RECOVERY
+PROGRAM.PROGRAM['kvstream'] = RECOVERY[2]
+PROGRAM.WORKSPACE['kvstream'] = RECOVERY[1]
+READBACK = {
+    'src/server/chat_generation.cpp':
+        'd3b4f6b7b3862ceb533a02a0b7112b18745770cf67cf892a5580c1a09f5dbf07',
+    'src/server/prefix_readback.h':
+        '8ab05607fd134cfcbdbf2289ccdc593f05f4869af8d4fa2194db495da747a662',
+}
+
+
+def check_readback(paths, read_source, report):
+    require(paths == sorted(READBACK), 'readback fix scope')
+    for name, digest in READBACK.items():
+        require(sha256(read_source(name)).hexdigest() == digest, name)
+    require(report == 'PASS 16 cases: 2 optional refusals, 13 fatal, 1 normal\n',
+            'stream fault cases')
+
+
 FILES = {
     'include/q4t/model/decoder_layer.h':
         '2f42b44002b2eaab146b0c9f69637fe597c8f14697fe79436c158135108552eb',
@@ -71,6 +93,14 @@ FILES = {
 
 
 PINS = {
+    'deep-kvstream-lease.json': 'a9e20c4a6f212ef897e0f08bf4bb6de2f636918ec12fab2eea476e4d86406ce7',
+    'deep-kvstream-modes.json': '3f92433552ffe12673dbf48e2288b06d9498fc0d18906eabff32258b220e969c',
+    'deep-kvstream-queries.jsonl': '6b26b02d678329d788ffc25b29ee617b2da0d366126ade284e44de9a8dd95d3b',
+    'deep-kvstream-result.json': 'acf82824d0d9db063eed94105418174ec4baee1f2e7bd3cc289b3b2dd9aec0b3',
+    'deep-kvstream-window.json': '8054f496c08c88b94930f913966df20b754395f43e96bbfdee91a07696399a13',
+    'deep-kvstream.json': '962314a8f9f6fc37e1a67db79f0c44d028327f68c1de3e995eb467576bf3ed33',
+    'stream-host.cpp.in': '4d1f90ca9f0a69982dd5bdc3766a7afedc427b6589bc9edba4fd594b8de4bcc8',
+    'stream-host.txt': '702c29dc7503b40eec9dd1795698c9d7bfe487358d70a6b1f6fc3aca3a2c13cb',
     'cold-kvstride-lease.json': '1cea0c61b5d847e0a041cb0d63dceae62499ee1f6f173a4c331c71ab9b164637',
     'cold-kvstride-modes.json': '6e39184aea2ba50bbe875d7f7facd982b950693de863616bd29adfb2703bdb75',
     'cold-kvstride-queries.jsonl': '02c3154749fc91c7d53d1ceda330574856eb0aa3409e41bf35d9d30fc14b271a',
@@ -180,14 +210,16 @@ def decide(before, after, tiers):
         require(abs(gains[n] - entry['decode_gain']) < 1e-10, 'inconsistent decode')
         result[str(n)] = entry
     return result
-def pilot(kind, previous, seen):
-    tag = kind + '-kvstride'
+def pilot(kind, previous, seen, variant='kvstride'):
+    require(variant == 'kvstride' or (variant, kind) == ('kvstream', 'deep'),
+            'unexpected program or scope')
+    tag = kind + '-' + variant
     deep = kind == 'deep'
     tiers, seconds = {'deep': ([204800], 600), 'pilot': ([1024, 4096], 520),
                       'cold': ([45056], 320)}[kind]
     base = RUN.read('performance' if deep else kind + '-burst')
     data, info = read(tag), read(tag + '-modes')
-    CHECK.ordinary('kvstride', data, info)
+    CHECK.ordinary(variant, data, info)
     require(not info['layer_save'] and 'gdn_storage' not in info, 'stored weights')
     Q['cache_window'](data['rows'])
     TILES['check_streams'](data['rows'])
@@ -197,18 +229,18 @@ def pilot(kind, previous, seen):
     # Five-tier validation later reuses exactly this prior 200K control.
     STORE['paired_ids'](before, data['rows'], set(), 3 * len(tiers))
     STORE['record_ids'](data['rows'], seen, 3 * len(tiers))
-    expected = TILES['pilot_command']('pilot-kvstride' if deep else tag)
+    expected = TILES['pilot_command']('pilot-' + variant if deep else tag)
     if deep:
         template = RUN.read('pilot-burst')
         plan = dict(template['plan'], lengths=tiers, requests=[
             dict(input_tokens=204800, max_tokens=256, total_tokens=205056, repeats=3)])
         TILES['check_plan'](data, dict(template, plan=plan, exit=dict(template['exit'], completed=1)),
                             False)
-        expected = [s.replace('pilot-kvstride', tag) for s in expected]
+        expected = [s.replace('pilot-' + variant, tag) for s in expected]
         expected[expected.index('--perf-lengths') + 1] = '204800'
         expected[-2] = f'{ROOT}/burst/.q4t-work/burst-validation/performance/results.json'
-        require(len(info['early']) == 1, 'one early save')
-        print('200K early and tail', early_transfer(data['rows'][0], info['early'][0]))
+        check_writes(info['early'], data['rows'], 'performance')
+        print('200K staged write and two shared restores verified')
     else:
         TILES['check_plan'](data, base, kind == 'cold')
         expected[-2] = f'{ROOT}/burst/.q4t-work/{kind}-burst/http/results.json'
@@ -224,7 +256,7 @@ def pilot(kind, previous, seen):
     result = decide(before, data['rows'], tiers)
     require(result == read(tag + '-result'), 'pilot numbers')
     misses = [(n, x) for n, values in result.items() for x in values['misses']]
-    print(kind, 'ordinary 35B', misses or 'pass')
+    print(tag, 'ordinary 35B', misses or 'pass')
     return rec['finished']['monotonic'], misses
 
 
@@ -238,6 +270,10 @@ def check_sources(engine):
     require(paths.decode().splitlines() == sorted(FILES), 'changed runtime files')
     for path, digest in FILES.items():
         require(sha256(git('show', CANDIDATE[0] + ':' + path)).hexdigest() == digest, path)
+    changed = git('diff', '--name-only', CANDIDATE[0], RECOVERY[0], *domain)
+    check_readback(changed.decode().splitlines(),
+                   lambda path: git('show', RECOVERY[0] + ':' + path),
+                   (HERE / 'stream-host.txt').read_text())
     # The main model file also carries the independent diagnostic fix.
     for path, digest in SHADOW['FILES'].items():
         if path != 'src/model/model.cu':
@@ -502,7 +538,7 @@ def natural(previous, ids):
     PRIOR['natural_cache'](after, ids)
     misses = natural_gains(before['q4t'], after['q4t'])
     print('natural medians vs strict', misses or 'pass', 'vs non-speculative vLLM', matched)
-    return misses
+    return misses, lease['finished']['monotonic']
 
 
 def verify():
@@ -519,12 +555,16 @@ def verify():
     for kind in ['deep','pilot','cold']:
         require(not misses, 'continued after a failed pilot')
         previous, misses = pilot(kind, previous, seen)
-    require([list(m) for m in misses] == [], 'pilot decision')
+    require(not misses, 'pilot decision')
     previous = diagnostics(previous)
     misses, previous = validation(previous, seen)
     require(not misses, 'five-tier protection')
-    misses = natural(previous, seen)
+    misses, previous = natural(previous, seen)
     require(not misses, 'natural prompts')
+    # A subsequent error-path fix only enters the 200K cold shared save.
+    # Keep the original samples and exercise a new cold write and both hits.
+    _, misses = pilot('deep', previous, seen, 'kvstream')
+    require(not misses, 'readback regression')
 
 
 if __name__ == '__main__':
