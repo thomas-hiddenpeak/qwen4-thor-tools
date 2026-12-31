@@ -347,6 +347,12 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-conv-window-20270101/verify.py`
+in the paired workspace to check the ordinary eight-row convolution study.
+The replay checks input history, tail tiles, state, HTTP timings, and resource
+limits. Add `--check-sources ENGINE_ROOT` with the convolution, HC and GDN
+research history, or `--programs DIR` for the retained local binaries.
+
 In the paired workspace, run
 `python3 -IB docs/evidence/qwen4-35b-hc-feed-20270101/verify.py`
 to replay the ordinary single-row hyperconnection study and the combined

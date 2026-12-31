@@ -270,6 +270,12 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-conv-window-20270101/verify.py`，
+复核普通预填的八行卷积，包括输入历史、尾块、状态、HTTP 计时及资源限制。
+保留卷积、超连接与 GDN 研究历史时可加 `--check-sources ENGINE_ROOT`。
+本机保留的程序用 `--programs DIR` 核对。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-hc-feed-20270101/verify.py`，
 复核普通单行超连接和组合 30 层 GDN 布局的两次独立先导。
 请求模式或实际服务模式任一开启投机时拒绝通过。保留
