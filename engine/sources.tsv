@@ -238,6 +238,7 @@
 100644	d6a5818946605293f417f697770ab6609102c46b	b3c7de09da0cce5863a814c5b084d5cd0e39a982cf9dac6cfc14c03a98b39508	docs/evidence/qwen4-35b-20261229/verify.py	engine/docs/evidence/qwen4-35b-20261229/verify.py
 100644	2f9bea96ef78ceb1327ff733d66c172b81e55476	a5650571800f7d487407311f38e162455a16a153ee8b8ee4663e3f0b959d79f4	docs/evidence/qwen4-35b-arena-20261231/verify.py	engine/docs/evidence/qwen4-35b-arena-20261231/verify.py
 100644	4d84b41327725102f6eb06dde14e3d730f114925	7ec27a8ffd7a0d6b6944977c1c1e75d3a3abe8ef10d08e2fa54b87805beffb3f	docs/evidence/qwen4-35b-balance-20261231/verify.py	engine/docs/evidence/qwen4-35b-balance-20261231/verify.py
+100644	1e2cbe11ec783f8bc56e41e07465bb05491d041e	9015f379594a97d45ceed0f50deefdcf54b0ab231b08a7ce1cef739974f5bff2	docs/evidence/qwen4-35b-bf16-prefix-20270101/verify.py	engine/docs/evidence/qwen4-35b-bf16-prefix-20270101/verify.py
 100644	4524869bdba360dfb09aa914b115a27fd6007339	d6414a2864a368f49b37d4d20960789da593429daf1d3c883bbcc45ee5727e02	docs/evidence/qwen4-35b-channel-slab-20261231/verify.py	engine/docs/evidence/qwen4-35b-channel-slab-20261231/verify.py
 100644	7bbef6dbafb8bfec66a1c18f7aed84d240c1931a	f2e21f77f49b6522c6ebbb356b9dd0d3a32165f9a393b8bf2faa5e18224e060a	docs/evidence/qwen4-35b-compact-rows-20261231/verify.py	engine/docs/evidence/qwen4-35b-compact-rows-20261231/verify.py
 100644	caae3a67e737dd26fc90f9555aca5e2bace436e3	c713d4b576672bbfe0a7dbef278b494ea09e6768242f606939b6a9a81e1f9883	docs/evidence/qwen4-35b-conv-window-20270101/verify.py	engine/docs/evidence/qwen4-35b-conv-window-20270101/verify.py
