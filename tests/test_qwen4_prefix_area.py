@@ -11,6 +11,14 @@ V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
 
 
 class PrefixArea(unittest.TestCase):
+    def test_records_exclude_external_controls(self):
+        local = {name for name in V['PINS'] if '-kvstride' not in name}
+        self.assertEqual(len(local), 20)
+        V['evidence_files'](local | {'verify.py', 'SHA256SUMS'})
+        for invalid in [local - {'static.json'}, local | {'extra.json'}, set(V['PINS'])]:
+            with self.assertRaises(ValueError):
+                V['evidence_files'](invalid)
+
     def test_single_step_identity_and_capture_isolation(self):
         source, ws = V['SOURCES']['area']
         log = dict(source=source, workspace=ws, server_log_sha256='a', study=V['MARKERS'],

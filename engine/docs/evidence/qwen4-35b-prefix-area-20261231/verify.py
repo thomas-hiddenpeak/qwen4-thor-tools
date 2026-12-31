@@ -70,6 +70,7 @@ PINS = {
     'probe.cu.in': '16619cd0739d204f001f55899d600fb0fc2a0d27bcc785419c41c0aaed6d5017',
     'static.json': 'a270abb760bf9f1963ee38fc12471ef84ccd9d5ac19a340e72c8fa750c416624',
     'pilot-kvstride.json': 'c6b1af3f4fa04964dac0cf57f0201e6df2f0f0b80ba95d0db9e66d21309dce9f',
+    'numeric-kvstride.json': 'c804ce2ea8217b997a59e948b7345fef972a6b5512bbb69496646af830d11c41',
     'pilot-kvstride-modes.json': 'c3d2f17b7016140cdcf227ec974d1a9b8b7f0d6f5e40eb192122fd1039ced4a2',
 }
 FIELDS = ('label', 'm', 'n', 'k', 'raw', 'redo', 'end_redo', 'end_misses')
@@ -349,9 +350,16 @@ def numeric(data, base):
     check_cases(data['cases'])
 
 
+def evidence_files(names):
+    meta = {'verify.py', 'README.md', 'SHA256SUMS', 'change-validation.json', '__pycache__'}
+    local = {n for n in PINS if '-kvstride' not in n}
+    require(set(names) - meta == local, 'record set')
+
+
 def verify():
+    evidence_files(p.name for p in HERE.iterdir())
     for name, digest in PINS.items():
-        path = (CONTROL if name.startswith('pilot-kvstride') else HERE) / name
+        path = (CONTROL if '-kvstride' in name else HERE) / name
         require(sha256(path.read_bytes()).hexdigest() == digest, name)
     base = json.loads((CONTROL / 'pilot-kvstride.json').read_bytes())
     log = json.loads((CONTROL / 'pilot-kvstride-modes.json').read_bytes())
@@ -376,6 +384,9 @@ def verify():
             pid = original['pid']
             end, _ = lease('numeric-area', end, [pid['probe'], pid['capture']])
             numeric(original, RUN.read(BASE['NUMERIC']))
+            control = json.loads((CONTROL / 'numeric-kvstride.json').read_bytes())
+            require(all(original[k] == control[k] for k in ('captures', 'comparison')),
+                    'numerical control for the HTTP baseline')
         else:
             result = read('probe-regarea')
             child = result['child']
