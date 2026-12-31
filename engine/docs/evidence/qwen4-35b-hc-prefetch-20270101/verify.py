@@ -166,14 +166,61 @@ def correction(original, fixed):
     compile(fixed, 'corrected', 'exec')
 
 
+def radix_snapshot(captures):
+    path = HERE.parent / 'qwen4-35b-20261229/ordered.json'
+    record = json.loads(pinned(
+        path, '222e8d77f7dd78cfc5a68ca32166835d1ed479da0b2704ee72f9dd3eb4b64474'))
+    require(record['model'] == 'RadixArk/Qwen4-35B-A3B-NVFP4'
+            and record['revision'] == 'b5e5f103d0413640b83981af5b9cb932fd0e6d53'
+            and len(record['shards']) == 11 and record['captures'] == captures,
+            'RadixArk snapshot or captured values')
+    return record['shards']
+
+
+def common_directory(commands):
+    require(len(commands) == 8, 'missing weight provenance')
+    paths = set()
+    for argv in commands:
+        require(len(argv) > 3 and argv[1:3] == ['serve', '--model-dir']
+                and sum(k.split('=', 1)[0] == '--model-dir' for k in argv) == 1
+                and Path(argv[3]).is_absolute(), 'unverifiable model directory')
+        paths.add(argv[3])
+    require(len(paths) == 1, 'different RadixArk directories')
+    return Path(paths.pop())
+
+
+def local_weights(root, directories, captures):
+    # Reuse the verified shard hashes. Check continuity on the original host
+    # without claiming that each HTTP launch hashed all resident weights.
+    model = common_directory([json.loads((base / 'server-command.json').read_bytes())['argv']
+                              for base in directories])
+    snapshot = radix_snapshot(captures)
+    base = root.parent / 'q4-35b-20261229'
+    log = base / 'radix.check'
+    names = sorted(snapshot)
+    require((base / 'radix.sha256').read_text().splitlines() ==
+            [f'{snapshot[k]}  {k}' for k in names]
+            and log.read_text().splitlines() == [f'{k}: OK' for k in names], 'shard checks')
+    checked = log.stat().st_mtime_ns
+    require(all((base / 'server-command.json').stat().st_mtime_ns > checked
+                for base in directories), 'launch chronology')
+    for name in names:
+        shard = model / name
+        require(shard.is_file() and not shard.is_symlink()
+                and shard.stat().st_ctime_ns < checked, 'shard metadata changed')
+
+
 def programs(root):
     for label in ('ordered35', 'leadup', 'warmpair'):
         actual = inspect(root / (label + '-program') / 'q4t')
         require(actual == read('resources')[label], label + ' SASS')
+    directories = [root / key / '.q4t-work' / ('pilot-' + key) / 'http'
+                   for key in ('ordered35', 'cost35')]
     for tag in (*SOURCES, AUDIT, 'small', 'long', 'performance'):
         trial = 'leadup' if tag == HINT else 'warmpair'
         work = root / trial / '.q4t-work'
         base = work / tag / 'http' if tag in (*SOURCES, AUDIT) else work / MATRIX / tag
+        directories.append(base)
         data, modes = read(tag), read(tag + '-modes')
         pinned(base / 'results.json', data['results_sha256'])
         lines = pinned(base / 'server.log', data['server_log_sha256']).decode().splitlines()
@@ -192,6 +239,7 @@ def programs(root):
             json.loads((path / 'speeds.json').read_bytes()) == data, 'natural receipts')
     pinned(root / 'cost35-program/q4t', COST['PROGRAM'])
     n = read(NUMERIC)
+    local_weights(root, directories, n['captures'])
     for filename, key in (('q4t_text_capture', 'binary'), ('q4t_capture_expanded', 'expanded'),
                           ('q4t_capture_expanded.cpp', 'capture_source'),
                           ('q4t_text_contracts', 'contracts'), ('score', 'score_program'),
@@ -386,6 +434,7 @@ def pilots():
 def numeric(after):
     error = read('parse-failure')
     a = read(NUMERIC)
+    radix_snapshot(a['captures'])
     start, stop = error['window']
     require(start['event'] == 'lease_acquired' and stop['event'] == 'lease_released'
             and error['status'] == stop['status'] == 'COMMAND_FAILED' and error['exit'] == 1

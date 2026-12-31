@@ -11,6 +11,14 @@ V = runpy.run_path(str(Path(__file__).resolve().parents[1] /
 
 
 class HcPrefetch(unittest.TestCase):
+    def test_reject_missing_or_replaced_model_paths(self):
+        args = ['q4t', 'serve', '--model-dir', '/models/snapshot']
+        self.assertEqual(V['common_directory']([args] * 8), Path(args[3]))
+        for trial in ([], [args + ['--model-dir=/other']], [args[:3] + ['$MODEL']],
+                      [args[:3] + ['/other']]):
+            with self.subTest(trial=trial), self.assertRaises(ValueError):
+                V['common_directory']([args] * 7 + trial)
+
     def test_full_coverage_excludes_gate_and_rejects_bad_span(self):
         self.assertEqual(V['ranges'](), 4 * 1024 * 1024)
         for kwargs in (dict(blocks=65), dict(rounds=31), dict(size=2047), dict(size=2064),

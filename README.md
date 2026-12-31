@@ -353,7 +353,10 @@ that MTP stayed off, distinguishes the single-row trial from the combined
 prefill experiment, and verifies the CPU comparison, 11 retrievals and
 five HTTP tiers. Use `--check-sources ENGINE_ROOT` with both research
 histories available. The optional `--programs DIR` checks local binaries,
-driver correction, captures and logs with CUDA 13.3 cuobjdump.
+driver correction, captures and logs with CUDA 13.3 cuobjdump. It also
+requires the original eight launch records, shard checks and unchanged
+local model files. Portable replay pins the historical RadixArk revision
+and its 45 captures without accessing weights.
 
 Run `python3 -IB docs/evidence/qwen4-35b-strict-cost-20270101/verify.py`
 in the paired workspace to check the 16K strict projection breakdown,
