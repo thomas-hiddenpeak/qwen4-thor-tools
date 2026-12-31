@@ -18,6 +18,29 @@ class StagedKv(unittest.TestCase):
                           layout='target', ms=13450.777, disk_bytes=4916416512)
         self.row = dict(actual_input=204789, response_id='one', cache=[self.event])
 
+    def test_prior_measurements_cannot_be_replaced(self):
+        from hashlib import sha256
+        from unittest.mock import patch
+
+        check = V['check_references']
+        expected = {
+            'qwen4-35b-prefix-burst-20261231/natural.json',
+            'qwen4-35b-staging-20261230/plain-server.json',
+            'qwen4-35b-staging-20261230/plain-lease.json',
+            'qwen4-35b-staging-20261230/plain.json',
+            'qwen4-35b-quad-20261230/natural.json',
+            'qwen4-35b-perf-20261229/quality.json',
+        }
+        pins = V['REFERENCE_PINS']
+        self.assertEqual(set(pins), expected)
+        control = b'{"4096":{"decode_tps":29.954}}'
+        slower = b'{"4096":{"decode_tps":14.977}}'
+        with patch.dict(pins, dict.fromkeys(expected, sha256(control).hexdigest())):
+            check(lambda name: control)
+            for key in expected:
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    check(lambda name: slower if name == key else control)
+
     def test_geometry(self):
         check = V['early_transfer']
         early, tail, *_ = check(self.row, self.line)

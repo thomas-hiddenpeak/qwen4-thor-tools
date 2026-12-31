@@ -427,6 +427,27 @@ def validation(previous, ids):
     return result['misses'], lease['finished']['monotonic']
 
 
+REFERENCE_PINS = {
+    'qwen4-35b-prefix-burst-20261231/natural.json':
+        '5d3f048b60405a8341efade4bc1b4f079461a1cf00db2b537c3baadb6410e4de',
+    'qwen4-35b-staging-20261230/plain-server.json':
+        'ec4f5a4271e17f3b9a38c8d7f4ef52ecdd31cd0ee110aa8ea90cc5589a5f7de2',
+    'qwen4-35b-staging-20261230/plain-lease.json':
+        '62f0ba05c33a751bbe77c1df35b80239434bc42079a6c72a32166ce59ddbbcb0',
+    'qwen4-35b-staging-20261230/plain.json':
+        'ae5ffe624040d6d5aa60242552742f5661828d22e9ba219827a1234b90a86620',
+    'qwen4-35b-quad-20261230/natural.json':
+        'cff1ddf1aad6f25ccc0934f48c31c523ebdcc323230ace6b0484a2b8d4ff849e',
+    'qwen4-35b-perf-20261229/quality.json':
+        '78a3cd59aac97156b4a7e538322573c165c4bde76f86d18859476c693705e555',
+}
+
+
+def check_references(read_bytes):
+    for name, digest in REFERENCE_PINS.items():
+        require(sha256(read_bytes(name)).hexdigest() == digest, name)
+
+
 def natural_gains(before, after):
     misses = []
     for n in ('1024', '4096', '16384'):
@@ -491,6 +512,7 @@ def verify():
     for name, digest in PINS.items():
         require(sha256((HERE / name).read_bytes()).hexdigest() == digest, name)
     SHADOW['check_control'](lambda name: (CONTROL / name).read_bytes())
+    check_references(lambda name: (HERE.parent / name).read_bytes())
     SHADOW['check_layout']()
     SHADOW['XOR']['check_order']()
     previous, seen, misses = 0, set(), []
