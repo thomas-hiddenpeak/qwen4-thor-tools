@@ -251,6 +251,14 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the ordinary 35B correction queue trial, run
+`python3 -IB docs/evidence/qwen4-35b-prefix-queue-20261231/verify.py`
+in the matching workspace. It verifies the original 1K output failure,
+the corrected HTTP pilot, three leases and nine operator cases. Logical
+pass counts come from per-tile selections. Add `--check-sources ENGINE_ROOT`
+with both research commits or `--programs DIR` with the retained
+`peakqueue-program` and `peakfixed-program` directories. No GPU is needed.
+
 To replay the ordinary 35B partial-sum peak trial, run
 `python3 -IB docs/evidence/qwen4-35b-prefix-peak-20261231/verify.py`
 in the matching workspace. It checks the two leases, the HTTP decision,

@@ -187,6 +187,13 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 重算队列试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-queue-20261231/verify.py`，
+可复核原版 1K 输出失败、修复版 HTTP 先导、三次独占租约和九组算子。
+逻辑扫描次数按逐块选中量复算。保留两个研究提交时可加
+`--check-sources ENGINE_ROOT`，保留 `peakqueue-program` 和
+`peakfixed-program` 两个子目录时可加 `--programs DIR`，无需 GPU。
+
 在 35B 部分和峰值试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefix-peak-20261231/verify.py`，
 可复核两次租约、HTTP 裁决、九组算子用例、有序抵消的舍入边界和短模型捕获。
