@@ -347,6 +347,14 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-strict-cost-20270101/verify.py`
+in the paired workspace to check the 16K strict projection breakdown,
+ordinary decode and the isolated HC up trial. It preserves the missed
+decode and 4K median gates and the short probe's monitoring limits.
+Use `--check-sources ENGINE_ROOT` with the retained history. The optional
+`--programs DIR` requires local binaries, logs, CUDA 13.3 cuobjdump and
+the retained Nsight Systems SQLite export.
+
 Run `python3 -IB docs/evidence/qwen4-35b-repair-rows-20270101/verify.py`
 in the paired workspace to compare the 35B repair queues with three
 non-speculative HTTP controls. It replays 45 fixtures and distinguishes

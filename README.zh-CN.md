@@ -270,6 +270,13 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-strict-cost-20270101/verify.py`，
+复核 16K 严格投影分解、普通解码和独立超连接上投影试验，保留未过的解码和
+4K 整段中位门槛及短探针的监控限制。保留研究历史时加
+`--check-sources ENGINE_ROOT`。可选的 `--programs DIR` 还需要本机程序、
+日志、CUDA 13.3 cuobjdump 和保留的 Nsight Systems SQLite 导出。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-repair-rows-20270101/verify.py`，
 复核 35B 重算队列的三组无投机 HTTP 对照和 45 组用例，区分逻辑读取和物理流量。
 候选未达到先导要求。保留研究提交时可用 `--check-sources ENGINE_ROOT`，
