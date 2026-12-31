@@ -264,6 +264,11 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 可用 `--programs DIR` 核对已链接的内核。离线核对无需 GPU 和权重。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-restore-waits-20261231/verify.py`，
+可复核 44K 和 200K 主机恢复计时，逐块匹配直接读取与外层缓存调用。
+夹具写入主机缓冲区，不能据此推断 GPU 传输耗时。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-qsa-order-20261231/verify.py`，
 可复核 35B 普通推理注意力试验，包括首版冷首词未通过、诊断驱动失败
 和两次前缀恢复变慢后触发的 200K 停止条件。

@@ -340,6 +340,11 @@ MTP disabled. Only the first build has separate model captures. Use
 With retained binaries and CUDA cuobjdump, `--programs DIR` also checks
 the linked kernels. The offline checks require neither a GPU nor weights.
 
+Run `python3 -IB docs/evidence/qwen4-35b-restore-waits-20261231/verify.py`
+in the paired workspace for the 44K and 200K host restore measurements.
+The checker matches each direct read to its enclosing cache call. Copies
+target host buffers, so these measurements cannot establish GPU latency.
+
 Run `python3 -IB docs/evidence/qwen4-35b-qsa-order-20261231/verify.py`
 in the paired workspace to check the ordinary 35B attention trials, including
 the first time-to-first-token regression, the failed diagnostic driver
