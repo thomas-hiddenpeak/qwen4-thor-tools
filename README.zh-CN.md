@@ -187,6 +187,14 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 无投机 GDN 存储试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-gdn-store-20261231/verify.py`，
+可将逻辑字节数与启动记录对账，复核 GPU 租约、六条 HTTP 响应和耗时、
+吞吐门槛。加 `--check-sources ENGINE_ROOT` 可核对研究提交
+`43629986280aa292c0fbd36a04c826ee57f66dd6` 相对父版的改动。
+另有 NumPy 和本机原始 RadixArk 权重时，加 `--model-dir DIR` 可在 CPU 上
+只读重算 BF16 分组统计。该复算只检查布局计数，数值等价性需另外验证。
+
 在 35B 普通推理路由与激活打包试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-route-pack-20261231/verify.py`，
 可离线核对 HTTP 先导、实际模式、缓存、GPU 租约和每档裁决。
