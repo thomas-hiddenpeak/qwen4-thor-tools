@@ -12,6 +12,13 @@ V = runpy.run_path(str(ROOT / 'engine/docs/evidence/qwen4-35b-prefix-peak-202612
 
 
 class PrefixPeak(unittest.TestCase):
+    def test_later_stages_are_absent(self):
+        names = {name for name in V['PINS'] if not name.startswith('pilot-burst')}
+        V['check_scope'](names | {'README.md', 'verify.py'})
+        for change in ('full-peakguard.json', 'natural.json', 'numeric-peakguard.json'):
+            with self.assertRaises(ValueError):
+                V['check_scope'](names ^ {change})
+
     def test_cancel_and_recover(self):
         V['check_ties'](16)
         with self.assertRaises(ValueError):

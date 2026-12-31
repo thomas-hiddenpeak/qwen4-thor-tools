@@ -228,7 +228,14 @@ def check_ties(sample):
                     and cancellation(values, sign, 64) == (ordered, abs(ordered)), 'repeated tie')
 
 
+def check_scope(names):
+    evidence = {name for name in PINS if not name.startswith('pilot-burst')}
+    metadata = {'README.md', 'SHA256SUMS', 'change-validation.json', 'verify.py', '__pycache__'}
+    require(set(names) - metadata == evidence, 'missing or extra evidence')
+
+
 def verify():
+    check_scope(path.name for path in HERE.iterdir())
     for name, digest in PINS.items():
         path = (CONTROL if name.startswith('pilot-burst') else HERE) / name
         require(sha256(path.read_bytes()).hexdigest() == digest, name)
