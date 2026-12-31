@@ -270,6 +270,13 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-ordered-prefix-20270101/verify.py`，
+复核 35B 的无投机解码、CPU 对照、11 项检索、五档 HTTP 和 490 个提前写入的 KV 块。
+对齐后实写量、逻辑计费及整段耗时分别检查。保留实测与修正提交时可用
+`--check-sources ENGINE_ROOT`。使用 `--programs DIR` 逐字节核对两份本机程序，
+仅允许协议摘要和 GNU 构建标识发生变化。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-screen-outputs-20270101/verify.py`，
 复核 35B 输出投影的两组无投机对照、停损判断、40 组差分和一次 4K 请求的
 150 个矩阵。四列和七列批数来自相同掩码，本轮仅对七列方案计时。
