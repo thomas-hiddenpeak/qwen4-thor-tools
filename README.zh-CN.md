@@ -204,6 +204,14 @@ GDN 与常驻专家预填实验在配套工作区执行
 门槛及八头、十二头内核的指令报告。有两份原始程序和 CUDA 工具时，
 可加 `--inspect CONTROL CANDIDATE` 重新生成报告，无需运行推理。
 
+追踪单条 35B 请求时，在配套工作区通过引擎的 GPU 独占守卫执行
+`tools/evalscope/profile_http.py`。传入 `--qwen4-35b --lengths 4096`、
+原始 `--accepted-run`、`--binary`、`--model-dir`、空闲的回环 `--port`
+和 `.q4t-work/` 下全新的 `--output`。仅使用可信的本机五档记录及原程序。
+该选项要求单槽、预填 8192、长度 208896、原分词器、关闭全部投机。
+默认 Flash 回放仍单独处理。Nsight Systems 只用于开发，原始追踪文件
+保留在本机。对外速度使用未插桩实测。
+
 在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
