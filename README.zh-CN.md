@@ -244,6 +244,12 @@ GDN 与常驻专家预填实验在配套工作区执行
 或附加 `--inspect CONTROL CANDIDATE` 用 cuobjdump 检查两份原始程序。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-groups-20261231/verify.py`，
+可离线复核共享前缀合写实验。脚本重算关闭 MTP 的 HTTP 结论、还原带填充的写入
+边界，并分列两个主机夹具中工作进程的写入耗时和线程 CPU 时间。
+附加 `--check-sources ENGINE_ROOT` 核对保留的研究提交。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`，
 可复核前向计算中断时 CUDA 计时事件的释放。脚本离线核对主机故障注入
 和一次 Thor 普通 HTTP 请求的诊断记录，不使用 GPU。
