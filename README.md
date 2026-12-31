@@ -251,6 +251,16 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To verify the subsequent GDN recurrence experiment, run
+`python3 -IB docs/evidence/qwen4-35b-gdn-scan-20261231/verify.py`
+in the matching workspace. It checks both HTTP tiers, including the
+uncached first token, decode, completion time, lease and original storage
+counts. Use `--check-sources ENGINE_ROOT` with both research commits.
+With CUDA 13.3 `cuobjdump` and the retained programs, pass `--programs DIR`
+to check the loop instructions. The directory must contain
+`gdn-scan-parent/q4t`, `gdnstore-program/q4t` and `gdnscan-program/q4t`.
+These static counts do not measure execution time.
+
 To replay the 35B GDN storage trial with speculation disabled, run
 `python3 -IB docs/evidence/qwen4-35b-gdn-store-20261231/verify.py`
 in the matching workspace. It checks the logical byte count against the
