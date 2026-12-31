@@ -270,6 +270,15 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-hc-prefetch-20270101/verify.py`，
+复核超连接权重读取的两轮试验。分别检查单行版本和组合预填版本的
+无 MTP 运行记录、CPU 对照、11 题检索和五档 HTTP。保留两轮研究历史时
+加 `--check-sources ENGINE_ROOT`。可选的 `--programs DIR` 使用
+CUDA 13.3 cuobjdump，核对本机程序、驱动修正、捕获和日志，还需要原有
+八份启动记录、分片核对单及未变更的本机模型文件。默认回放核对
+RadixArk 历史版本及 45 份捕获，无需访问权重。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-strict-cost-20270101/verify.py`，
 复核 16K 严格投影分解、普通解码和独立超连接上投影试验，保留未过的解码和
 4K 整段中位门槛及短探针的监控限制。保留研究历史时加
