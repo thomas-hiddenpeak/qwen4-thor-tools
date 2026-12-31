@@ -251,6 +251,13 @@ to recreate six diagnostic sources in a new
 before writes. The separate CPU probe checks positive short counts
 against real direct I/O. Neither command needs a GPU.
 
+To replay the 35B single-row hyperconnection prefetch trial, run
+`python3 -IB docs/evidence/qwen4-35b-hc-stage-20261231/verify.py` in
+the matching workspace. It recomputes instrumented timings separately
+from the HTTP decision with speculation disabled. Add `--check-sources ENGINE_ROOT`
+with the research commit or `--programs DIR` with `cuobjdump` and the retained
+`burst-program` and `hcstage-program` directories. No GPU is needed.
+
 To replay the ordinary 35B correction queue trial, run
 `python3 -IB docs/evidence/qwen4-35b-prefix-queue-20261231/verify.py`
 in the matching workspace. It verifies the original 1K output failure,
