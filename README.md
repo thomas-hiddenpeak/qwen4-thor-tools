@@ -324,6 +324,14 @@ the padded write boundaries and reports separate worker wall and CPU times
 from two host fixtures. Add `--check-sources ENGINE_ROOT` to check the
 retained research revisions.
 
+To replay the completed-layer prefix transfers, run
+`python3 -IB docs/evidence/qwen4-35b-prefix-waves-20261231/verify.py`
+in the paired workspace. The offline check distinguishes the first chunk
+from a continuation, verifies all 12 ordinary HTTP results and retains
+both 44K rejections. The optional `--check-sources ENGINE_ROOT` also
+needs the engine history for `main`, `codex/35b-prefix-waves`,
+`codex/35b-norm-read` and `codex/35b-row-scratch` in the local repository.
+
 To check that diagnostic CUDA events are released after an interrupted
 forward pass, run
 `python3 -IB docs/evidence/qwen4-35b-forward-timing-20261231/verify.py`
