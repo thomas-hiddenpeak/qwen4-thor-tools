@@ -187,6 +187,12 @@ GDN 与常驻专家预填实验在配套工作区执行
 中重建六份诊断源码。缓存套件覆盖写前失败，另一个 CPU 探针用真实
 直接 I/O 核对部分写入的返回值。两种操作均不使用 GPU。
 
+在 35B 部分和峰值试验的配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefix-peak-20261231/verify.py`，
+可复核两次租约、HTTP 裁决、九组算子用例、有序抵消的舍入边界和短模型捕获。
+保留研究提交时可加 `--check-sources ENGINE_ROOT`，也可用 `--programs DIR`
+核对 `DIR/peakguard-program` 内三份程序的摘要。有限用例通过不能证明一般等价。
+
 在 35B 超连接下投影与 GDN 还原试验的配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-gdn-mix-20261231/verify.py`，
 可复核普通 HTTP、租约、计算块覆盖及 128 至 8192 行的工作区间隔。
