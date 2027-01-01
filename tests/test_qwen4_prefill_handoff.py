@@ -51,6 +51,32 @@ class PrefillHandoff(unittest.TestCase):
         with self.assertRaises(ValueError):
             V['ordinary_launch'](raw, expected, lines[:1], dict(lines=lines))
 
+    def test_original_executable_and_per_launch_digest(self):
+        engine = Path('/engine')
+        name = '/.q4t-work/q4-35b-20261229/build/q4t'
+        expected = dict(argv=['$ENGINE' + name])
+        raw = dict(argv=[str(engine) + name])
+        digest = '1' * 64
+        V['original_binary'](engine, raw, expected, digest, digest + '\n')
+        for cmd, recorded in [(dict(argv=['/other/q4t']), digest), (raw, '0' * 64),
+                              (raw, digest + '\n' + digest)]:
+            with self.assertRaises(ValueError):
+                V['original_binary'](engine, cmd, expected, digest, recorded)
+
+    def test_report_regressions_without_changing_the_decision(self):
+        previous = [dict(length=n, ttft=.5, decode_tps=20., latency=7., actual_input=n,
+                         actual_output=256, prompt_sha256='a', output_sha256='b', finish='length')
+                    for n in V['TIERS'] for _ in range(3)]
+        trial = deepcopy(previous)
+        trial[-3].update(ttft=.55, latency=8.)
+        trial[-2].update(ttft=.1, latency=7.25)
+        row = V['incremental'](previous, trial)[204800]
+        self.assertAlmostEqual(row['cold_pct'], 10.)
+        self.assertEqual((row['first_ms'], row['median_ms']), (1000., 250.))
+        trial[0]['output_sha256'] = 'other'
+        with self.assertRaises(ValueError):
+            V['incremental'](previous, trial)
+
     def test_zero_mtp(self):
         counts = {'mtp_workspace=0 ': 1, '[prediction]': 0, '[mtp-accept]': 0}
         ordinary = V['COST']['ordinary']

@@ -153,6 +153,20 @@ def opcodes(syncs, commits, ffma, hmma):
             'HMMA.16816.F32.BF16': hmma}
 
 
+def original_binary(engine, raw, expected, digest, captured):
+    binary = expected['argv'][0]
+    require(binary == '$ENGINE/.q4t-work/q4-35b-20261229/build/q4t' and
+            raw['argv'][0] == str(engine / binary.removeprefix('$ENGINE/')) and
+            captured.splitlines() == [digest], 'original executable or digest')
+
+
+def launch_record(root, folder, data, lines, modes):
+    raw = json.loads((folder / 'server-command.json').read_bytes())
+    original_binary(root.resolve().parents[1], raw, data['server'], data['binary'],
+                    (folder / 'binary.sha256').read_text())
+    ordinary_launch(raw, data['server'], lines, modes)
+
+
 def ordinary_launch(raw, expected, lines, modes):
     # Only the binary and model paths are redacted in these HTTP commands.
     argv = raw['argv'][:]
@@ -177,8 +191,7 @@ def programs(root):
                                      (STRICT['PILOT'], P['PAIR']), strict=True):
         data = control['read'](name)
         log = pinned(folder / 'server.log', data['server_log_sha256']).decode().splitlines()
-        ordinary_launch(json.loads((folder / 'server-command.json').read_bytes()),
-                        data['server'], log, control['read'](name + '-modes'))
+        launch_record(root, folder, data, log, control['read'](name + '-modes'))
     for tag in (*SOURCES, AUDIT, 'small', 'long', 'performance'):
         trial = 'onebar' if tag == HINT else 'tri35'
         work = root / trial / '.q4t-work'
@@ -187,8 +200,7 @@ def programs(root):
         data, modes = read(tag), read(tag + '-modes')
         pinned(base / 'results.json', data['results_sha256'])
         lines = pinned(base / 'server.log', data['server_log_sha256']).decode().splitlines()
-        ordinary_launch(json.loads((base / 'server-command.json').read_bytes()),
-                        data['server'], lines, modes)
+        launch_record(root, base, data, lines, modes)
         require(all(sum(key in line for line in lines) == count
                     for key, count in modes['counts'].items())
                 and [s for s in lines if 'server_destroyed' in s] == modes['destroyed']
@@ -469,6 +481,21 @@ def numeric(after):
     return finish
 
 
+def incremental(before, current):
+    # Report the preceding study separately, with no new promotion gates.
+    require(len(before) == len(current) == len(TIERS) * 3 and all(
+        a[k] == b[k] for a, b in zip(before, current, strict=True)
+        for k in ('actual_input', 'actual_output', 'prompt_sha256', 'output_sha256', 'finish')),
+        'incremental five-tier identity')
+    changes = {}
+    for i, n in enumerate(TIERS):
+        a, b = [metrics(rows[3 * i:3 * i + 3], n) for rows in (before, current)]
+        changes[n] = dict(cold_pct=100 * (b[0] / a[0] - 1),
+                          decode_pct=100 * (b[1] / a[1] - 1),
+                          first_ms=1000 * (b[2] - a[2]), median_ms=1000 * (b[3] - a[3]))
+    return changes
+
+
 def matrix(after, seen):
     batches = [compare_http(tag, seen) for tag in ('small', 'long', 'performance')]
     servers = [b[1] for b in batches]
@@ -484,6 +511,9 @@ def matrix(after, seen):
     reads = COST['READ']['check_hits'](before[-3:], current[-3:])
     print('11 retrievals, 15 performance requests, 200K restores (ms)', reads['ms'])
     print('five tiers', gains, 'misses', failed)
+    changes = incremental(P['read']('performance')['rows'], current)
+    for n, row in changes.items():
+        print('vs previous', n, {k: round(v, 4) for k, v in row.items()})
     return finish, failed
 
 
@@ -550,6 +580,7 @@ def natural(end, seen):
     require(len(seen) == 51 + 3 * 15 and misses == NATURAL_MISSES and len(isolated) == 3
             and all(len(v['meets_reference']) == 3 and not any(v['meets_reference'].values())
                     for v in isolated.values()), 'ordinary decision')
+    print('natural regressions vs previous', prior_misses)
     print('natural protections', misses, 'vs ordinary vLLM', matched)
 
 
