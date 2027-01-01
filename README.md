@@ -347,6 +347,14 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+Run `python3 -IB docs/evidence/qwen4-35b-repair-reuse-20270101/verify.py`
+in the paired workspace to replay the ordinary 35B HTTP pilot, its stop
+decision and the 48 BF16 comparisons. The 16K software trace covers the
+previous study. It cannot establish a speedup. Offline replay needs no GPU.
+Use `--check-sources ENGINE_ROOT` with the retained research commits and
+`--programs DIR` on the original host for the logs, binaries, CUDA 13.3
+cuobjdump, weight checks and trace export.
+
 In the paired workspace, run
 `python3 -IB docs/evidence/qwen4-35b-prefill-handoff-20270101/verify.py` to check the two
 35B prefill experiments. The verifier checks the shared memory layouts, the

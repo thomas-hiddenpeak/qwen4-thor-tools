@@ -270,6 +270,13 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-repair-reuse-20270101/verify.py`，
+复核 35B 普通 HTTP 先导、停止晋级的判定和 48 组 BF16 差分。
+16K 软件追踪来自上一个研究版，只用于定位耗时。离线复核无需 GPU。
+可加 `--check-sources ENGINE_ROOT` 对照研究提交。在原机加
+`--programs DIR` 核对日志、程序、CUDA 13.3 cuobjdump 结果、权重记录与追踪导出。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-prefill-handoff-20270101/verify.py`，
 复核两次 35B 预填试验的共享内存布局、独立差分、两组 HTTP 先导，
 以及后续关闭 MTP 的质量和五档结果。冷首词与缓存命中分别核对。
