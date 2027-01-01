@@ -347,6 +347,16 @@ The 4096 profile requires one explicit server report with matching requested
 and effective capacities and a successful budget check before sending requests.
 Compare timings only within the same capacity and client schedule.
 
+In the paired workspace, run
+`python3 -IB docs/evidence/qwen4-35b-prefill-handoff-20270101/verify.py` to check the two
+35B prefill experiments. The verifier checks the shared memory layouts, the
+standalone comparisons, both HTTP pilots, and the subsequent quality and
+five-tier results with MTP off. It checks the first token on a cold request
+separately from cache hits. Offline replay needs no model. Add
+`--check-sources ENGINE_ROOT` with the retained research commits, or
+`--programs DIR` on the original host with its binaries, logs, weight
+records, unchanged shards and CUDA 13.3 cuobjdump.
+
 Run `python3 -IB docs/evidence/qwen4-35b-hc-prefetch-20270101/verify.py`
 in the paired workspace to replay both HC weight read trials. It checks
 that MTP stayed off, distinguishes the single-row trial from the combined

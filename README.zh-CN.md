@@ -270,6 +270,14 @@ MTP 时均未达标，仅首版另有整模型捕获。附加 `--check-sources E
 只用容量与客户端调度相同的记录比较速度。
 
 在配套工作区执行
+`python3 -IB docs/evidence/qwen4-35b-prefill-handoff-20270101/verify.py`，
+复核两次 35B 预填试验的共享内存布局、独立差分、两组 HTTP 先导，
+以及后续关闭 MTP 的质量和五档结果。冷首词与缓存命中分别核对。
+离线回放无需模型。保留研究提交时可加 `--check-sources ENGINE_ROOT`。
+在原机使用 `--programs DIR` 时还需保留程序、日志、权重核验记录、
+未变更的分片和 CUDA 13.3 cuobjdump。
+
+在配套工作区执行
 `python3 -IB docs/evidence/qwen4-35b-hc-prefetch-20270101/verify.py`，
 复核超连接权重读取的两轮试验。分别检查单行版本和组合预填版本的
 无 MTP 运行记录、CPU 对照、11 题检索和五档 HTTP。保留两轮研究历史时
