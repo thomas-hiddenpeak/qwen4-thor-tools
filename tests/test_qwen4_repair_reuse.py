@@ -17,7 +17,8 @@ class RepairReuse(unittest.TestCase):
         for n in (-1, 4097, 1.0, True):
             with self.subTest(n=n), self.assertRaises(ValueError):
                 V['reuse'](n)
-        for args in (dict(count_offset=8176), dict(count_offset=16384),
+        for args in (dict(count_offset=8176), dict(count_offset=8192),
+                     dict(count_offset=16384),
                      dict(entry_stride=4), dict(entry_stride=40),
                      dict(publish=False), dict(retire=False)):
             with self.subTest(args=args), self.assertRaises(ValueError):
@@ -75,6 +76,19 @@ class RepairReuse(unittest.TestCase):
                 V['validate_grids'](bad, 10 * len(bad))
         with self.assertRaises(ValueError):
             V['validate_grids'](grids, 9281)
+
+    def test_diagnostic_file_scope(self):
+        keys = ('binary', 'server_log', 'tool', 'options', 'quota', 'reservation',
+                'cache', 'requests', 'exit')
+        raw = dict.fromkeys(keys, 123)
+        raw.update(rows=[456], shutdown={'shutdown': 0}, pid=999)
+        expected = V['diagnostic_files'](raw)
+        self.assertEqual(expected['speeds'], {'rows': [456]})
+        self.assertEqual(expected['receipt'], dict.fromkeys(keys, 123))
+        self.assertEqual(expected['shutdown'], raw['shutdown'])
+        for key in (*keys, 'rows', 'shutdown'):
+            with self.subTest(key=key), self.assertRaises(KeyError):
+                V['diagnostic_files']({k: v for k, v in raw.items() if k != key})
 
     def test_post_release(self):
         samples, events = [], []

@@ -55,6 +55,9 @@ def check_sources(repo):
     require(old.split(begin)[1].split(end)[0] ==
             new.split(begin)[1].split('// The third slot')[0], 'screen changes')
     require(all(key in new for key in (
+        'struct alignas(16) RepairCell {\n  uint2 entry;\n  int count;\n  unsigned spare;\n};',
+        'using RepairTile = RepairCell[2 * kSide][kSlice];',
+        'constexpr int kSide = 128;', 'constexpr int kSlice = 4;',
         'static_assert(3 * sizeof(RepairTile) == 48 * 1024)',
         'int& count = tiles[2][kSide][0].count;',
         'const int total = count;', 'Queued(tiles[2], begin - batch)',
@@ -67,7 +70,11 @@ def placement(row, pack):
     return (row * 4 + (pack ^ ((row >> 1) & 3))) * 16
 
 
-def reuse(groups, *, count_offset=8192, entry_stride=16, publish=True, retire=True):
+# 128 rows of four 16-byte cells, then the uint2 before RepairCell::count.
+COUNT_OFFSET = 128 * 4 * 16 + 8
+
+
+def reuse(groups, *, count_offset=COUNT_OFFSET, entry_stride=16, publish=True, retire=True):
     # Byte ranges for the queue and count in slot 2. Even the final partial
     # batch participates in every producer barrier. No work for an empty tile.
     require(type(groups) is int and 0 <= groups <= 4096, 'queue bounds')
@@ -76,6 +83,7 @@ def reuse(groups, *, count_offset=8192, entry_stride=16, publish=True, retire=Tr
     require(len(entries) == 4096 and entry_stride % 8 == count_offset % 4 == 0 and
             entries.isdisjoint(counter) and min(entries | counter) >= 0 and
             max(entries | counter) < 16384, 'overlapping or misaligned queue')
+    require(entry_stride == 16 and count_offset == 8200, 'unexpected RepairCell layout')
     total = consumed = 0
     free = True
     for start in range(0, groups, 512):
@@ -456,6 +464,13 @@ def local_weights(root, directories, captures):
                 and shard.stat().st_ctime_ns < checked, 'shard metadata changed')
 
 
+def diagnostic_files(raw):
+    fields = ('binary', 'server_log', 'tool', 'options', 'quota', 'reservation', 'cache',
+              'requests', 'exit')
+    return {'receipt': {k: raw[k] for k in fields}, 'speeds': {'rows': raw['rows']},
+            'shutdown': raw['shutdown']}
+
+
 def programs(root):
     directories = []
     for tag, control in ((STRICT['PILOT'], STRICT['read']), (PRE['PAIR'], PRE['read']),
@@ -471,7 +486,8 @@ def programs(root):
         expected = {'mtp_workspace=0 ': 1, '[prediction]': 0, '[mtp-accept]': 0}
         destroyed = [s for s in lines if 'server_destroyed' in s]
         require(all(sum(k in s for s in lines) == n for k, n in expected.items())
-                and len(destroyed) == 1 and (tag == STRICT['PILOT'] or destroyed == modes['destroyed'])
+                and len(destroyed) == 1
+                and (tag == STRICT['PILOT'] or destroyed == modes['destroyed'])
                 and [s for s in lines if s.startswith('[gdn-handoff]')] == modes.get('handoff', [])
                 and int((base / 'server.pid').read_text()) == modes['pid'], 'original HTTP markers')
     local_weights(root, directories, PRE['read'](PRE['NUMERIC'])['captures'])
@@ -489,10 +505,9 @@ def programs(root):
     require(all(sum(k in s for s in lines) == n for k, n in raw['counts'].items())
             and [s for s in lines if s.startswith('[gdn-handoff]')] == raw['handoff']
             and all(s in lines for s in raw['modes']), 'instrumented program markers')
-    for name in ('receipt', 'speeds', 'shutdown'):
+    for name, expected in diagnostic_files(raw).items():
         part = json.loads((profile / (name + '.json')).read_bytes())
-        require(part == (raw['shutdown'] if name == 'shutdown' else {k: raw[k] for k in part}),
-                'diagnostic ' + name)
+        require(part == expected, 'diagnostic ' + name)
     polls = (profile / 'lease/events.jsonl').read_bytes().splitlines(keepends=True)
     require(b''.join(s for s in polls if json.loads(s)['event'] in ('preflight', 'monitor')) ==
             (HERE / 'profile-polls.jsonl').read_bytes(), 'poll events')
