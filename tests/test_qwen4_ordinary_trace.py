@@ -1,5 +1,6 @@
 """Check the 16K trace boundaries using small synthetic activity records."""
 
+from collections import Counter, defaultdict
 from pathlib import Path
 import runpy
 import unittest
@@ -50,6 +51,25 @@ class OrdinaryTraceTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             account([rows[2], *rows])
 
+    def test_active_sets_group_families_and_split_partial_overlap(self):
+        intervals = TRACE["active_sets"]
+        rows = [(1, 6), (2, 4), (3, 7), (6, 9), (9, 10), (11, 12)]
+        tags = ["moe.in", "moe.out", "hc.up", "hc.down", "chunk.vocab", "restore.output"]
+        bins = intervals(0, 13, rows, tags)
+        self.assertEqual(bins, {"gap": 3, "moe": 2, "hc+moe": 3, "hc": 3, "other": 2})
+        record = TRACE["check_bins"](bins, [[13, 10, 3, 0, 5]])
+        self.assertEqual(dict(record["union_ns"]), {"moe": 5, "hc": 6, "other": 2})
+        self.assertEqual(record["alone_ns"], {"moe": 2, "hc": 3, "other": 2})
+        for bad in ([12, 9, 3, 0, 5], [13, 9, 4, 0, 5], [13, 10, 3, 0, 6]):
+            with self.subTest(bad=bad), self.assertRaises(AssertionError):
+                TRACE["check_bins"](bins, [bad])
+
+    def test_invalid_active_set_intervals(self):
+        for row, tag in (((1, 1), "hc.up"), ((0, 3), "other"), ((0, 2), "gap"),
+                         ((0, 2), "hc+moe"), ((-1, 1), "ple")):
+            with self.subTest(row=row, tag=tag), self.assertRaises(AssertionError):
+                TRACE["active_sets"](0, 2, [row], [tag])
+
     def test_nested_and_concurrent_work(self):
         rows = [(0, 40), (2, 21), (36, 50), (53, 57)]
         labels = ["moe.in", "moe.core", "moe.out", "vocab"]
@@ -90,7 +110,11 @@ class OrdinaryTraceTest(unittest.TestCase):
             return [row[2] for row in items]
 
         split = TRACE["split"]
-        run = split(rows, anchor, label, discarded=5)
+        intervals = defaultdict(Counter)
+        run = split(rows, anchor, label, discarded=5, intervals=intervals)
+        self.assertEqual(dict(intervals["first"]), {"chunk": 5, "moe": 8, "vocab": 2})
+        self.assertEqual(dict(intervals["steady"]), {"moe": 1800, "vocab": 450})
+        self.assertNotIn("build", intervals)
         self.assertEqual(run["windows"][0], [15, 15, 0, 0, 8])
         self.assertEqual(run["stages"]["build"]["vocab"][0], 30)
         self.assertEqual(run["stages"]["steady"]["vocab"][0], 225)

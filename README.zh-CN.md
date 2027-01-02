@@ -110,6 +110,14 @@ Nsight Systems 导出，可加 `--exports Q4T.sqlite VLLM.sqlite` 校验身份�
 启动顺序。每份轨迹取最后 225 个解码步，每步 40 层。报告中的跨度从
 联合投影开始计到最终合并结束，包含并发工作。
 
+区分重叠时段时，运行 `python3 -IB tools/qwen4_ordinary_trace.py DIRECTORY
+--exclusive`，目录指向 `docs/evidence/qwen4-35b-terminal-20270102`，
+保留上文两份时间线的相邻目录。报告检查首个窗口和最后 225 个解码步。
+同时活动的类别用加号连接，每个时段只计一次。加
+`--exports Q4T.sqlite VLLM.sqlite` 或 `--exports Q4T.sqlite C8.sqlite`
+可从相应两份原始导出重算，第三份仍按公开时间线核对。
+仅凭各时段的长度无法预测加速幅度。
+
 测量无投机参考时，在同一引擎独占 GPU 租约内启动关闭投机的新 vLLM
 回环实例并运行
 `python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`。

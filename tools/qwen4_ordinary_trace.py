@@ -20,6 +20,8 @@ REFERENCE_SHA = "5a5a980948904560c4d50ab61e310e444df2bb1d20a533cb6ed14b6de7d7470
 PACKED_SHA = "a1c8a694ca99d704be8e6e585366504c68ea3f01aeefbc4573db0a7b37a91a17"
 PACKED_TIMELINE_SHA = "900f298ae18e1952a16c35b6f20b0d4d7c666c3332e1d3a7c932dca0a37b6c49"
 ORDER_SHA = "368bd86157a1cd97afe38ebbc054f5fe79f8daa4d401e75399958fabd66e2b92"
+TIMELINE_SHA = "20d5a7ad86e2057c87bb244d7f4626d383566084e7b6b38759a65582c3441344"
+EXCLUSIVE_SHA = "5344125631c5705e40fd336326b369b88ade619dfc74ee8929b490e5aa8ac208"
 PARTS = {"first": (0, 1), "build": (1, 31), "steady": (31, 256)}
 VOCAB = "nvjet_sm110_tst_128x8_64x12_2x1_v_bz_TNT"
 
@@ -203,7 +205,7 @@ def window(start, end, rows, labels):
     return [end - start, end - start - idle, idle, large], ns, count
 
 
-def split(rows, anchor, label, *, discarded=0):
+def split(rows, anchor, label, *, discarded=0, intervals=None):
     ends = [b for a, b, n, x, y, z, g, s in rows if anchor(n, x, y, z)]
     assert len(ends) == 256 + discarded, len(ends)
     ends = ends[discarded:]
@@ -226,6 +228,8 @@ def split(rows, anchor, label, *, discarded=0):
             if tag.startswith("moe."):
                 unique += max(0, b - max(a, edge))
                 edge = max(b, edge)
+        if intervals is not None and stage in ("first", "steady"):
+            intervals[stage].update(active_sets(start, end, items, labels))
         span.append(unique)
         stats.append(span)
         stages[stage].append((ns, count))
@@ -645,6 +649,100 @@ def expert_order(rows):
     }
 
 
+def active_sets(start, end, rows, labels):
+    """Count each nanosecond once, even for nested launches in one group."""
+    events = []
+    for (a, b, *_), tag in zip(rows, labels, strict=True):
+        assert start <= a < b <= end
+        group = tag.split(".")[0] if tag.startswith(("moe.", "hc.")) else tag
+        if group in ("restore.output", "chunk.vocab"):
+            group = "other"
+        assert group and group != "gap" and "+" not in group
+        events.extend(((a, 1, group), (b, -1, group)))
+    current = Counter()
+    bins = Counter()
+    previous = start
+    for time, change, group in sorted(events):
+        if time > previous:
+            bins["+".join(sorted(current)) or "gap"] += time - previous
+        current[group] += change
+        assert current[group] >= 0
+        if not current[group]:
+            del current[group]
+        previous = time
+    if previous < end:
+        bins["gap"] += end - previous
+    assert not current and sum(bins.values()) == end - start
+    return bins
+
+
+def check_bins(bins, windows):
+    """Cross-check the partition against the original five-column windows."""
+    assert all(type(value) is int and value > 0 for value in bins.values())
+    union = Counter()
+    alone = {}
+    for key, value in bins.items():
+        if key == "gap":
+            continue
+        labels = key.split("+")
+        assert labels == sorted(set(labels)) and "gap" not in labels and "" not in labels
+        for label in labels:
+            union[label] += value
+        if len(labels) == 1:
+            alone[key] = value
+    elapsed, busy, gap, _, experts = map(sum, zip(*windows, strict=True))
+    assert sum(bins.values()) == elapsed == busy + gap
+    assert bins.get("gap", 0) == gap and union["moe"] == experts
+    return dict(n=len(windows), ns=bins, union_ns=union, alone_ns=alone)
+
+
+def compare_intervals(directory, exports):
+    """Replay the two public time segments for each of three measured workers."""
+    path = directory / "exclusive-terms.json"
+    assert digest(path) == EXCLUSIVE_SHA, "unexpected interval counts"
+    counts = json.loads(path.read_bytes())
+    base = directory.parent / "qwen4-35b-ordinary-flow-20270102" / "timeline.json"
+    packed = directory.parent / "qwen4-35b-output-pack-20270102" / "timeline.json"
+    assert digest(base) == TIMELINE_SHA and digest(packed) == PACKED_TIMELINE_SHA
+    original = json.loads(base.read_bytes())
+    sources = {
+        "f7f859a88": (Q4T_SHA, 735727, original["q4t"], q4_group),
+        "vllm": (REFERENCE_SHA, 963215, original["vllm"], ref_group),
+        "bce75f7a2": (PACKED_SHA, 1015339, json.loads(packed.read_bytes()), packed_group),
+    }
+    assert set(counts) == set(sources)
+    provided = {}
+    if exports:
+        provided = {digest(p): p for p in exports}
+        assert len(provided) == 2 and Q4T_SHA in provided
+        assert provided.keys() <= {Q4T_SHA, REFERENCE_SHA, PACKED_SHA}
+    for key, (sha, pid, recorded, label) in sources.items():
+        result = counts[key]
+        assert (result["trace"], result["pid"]) == (sha, pid)
+        bins = defaultdict(Counter)
+        if sha in provided:
+            rows = open_trace(provided[sha], pid)
+
+            def anchor(name, width, _y, _z):
+                if key == "vllm":
+                    return name == VOCAB and width == 1940
+                return name == "ProjectStored"
+
+            assert split(
+                rows, anchor, label, discarded=5 if key == "vllm" else 0, intervals=bins
+            ) == recorded
+        for name, phase in (("prefill", "first"), ("steady", "steady")):
+            lo, hi = PARTS[phase]
+            windows = recorded["windows"][lo:hi]
+            assert len(windows) == hi - lo
+            record = result[name]
+            cells = bins[phase] if sha in provided else record["ns"]
+            assert check_bins(cells, windows) == record
+            divisor = len(windows) * 1e6
+            ms = {group: count / divisor for group, count in cells.items()}
+            print(key, name, "ms per window", json.dumps(ms, sort_keys=True))
+
+
 def compare_experts(directory, paths):
     raw = (directory / "timeline.json").read_bytes()
     detail = (directory / "expert-order.json").read_bytes()
@@ -677,7 +775,7 @@ def main():
         type=Path,
         nargs=2,
         metavar=("BASELINE", "SECOND"),
-        help="16K q4t and vLLM traces, or q4t and C8 traces with --expert-order",
+        help="16K q4t and vLLM traces, or q4t and C8 with --expert-order or --exclusive",
     )
     report = parser.add_mutually_exclusive_group()
     report.add_argument(
@@ -693,7 +791,15 @@ def main():
         action="store_true",
         help="check packed output grids and compare shared and routed expert start times",
     )
+    report.add_argument(
+        "--exclusive",
+        action="store_true",
+        help="separate time with one active group from cross-stream overlap",
+    )
     args = parser.parse_args()
+    if args.exclusive:
+        compare_intervals(args.directory, args.exports)
+        return
     if args.expert_order:
         compare_experts(args.directory, args.exports)
         return
@@ -701,8 +807,7 @@ def main():
         parser.error("transfer and activity reports require --exports")
     path = args.directory / "timeline.json"
     raw = path.read_bytes()
-    expected = "20d5a7ad86e2057c87bb244d7f4626d383566084e7b6b38759a65582c3441344"
-    assert hashlib.sha256(raw).hexdigest() == expected, "unexpected 16K timeline"
+    assert hashlib.sha256(raw).hexdigest() == TIMELINE_SHA, "unexpected 16K timeline"
     data = json.loads(raw)
     assert set(data) == {"q4t", "vllm"}
     if args.exports:

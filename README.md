@@ -143,6 +143,16 @@ and routed experts from the two original q4t exports. Each trace covers 40
 layers over the last 225 decode steps. The reported span includes concurrent
 work from the joint projection through the final merge.
 
+To separate overlapping activities, run `python3 -IB
+tools/qwen4_ordinary_trace.py DIRECTORY --exclusive` with
+`docs/evidence/qwen4-35b-terminal-20270102` and the two adjacent trace
+directories. The report checks the first window and the last 225 decode
+steps. A plus sign joins groups active at the same time. Each interval
+counts once. Add `--exports Q4T.sqlite VLLM.sqlite` or
+`--exports Q4T.sqlite C8.sqlite` to rebuild the corresponding two reports
+from the original workers. The tool checks the third report against its
+public timeline. These durations alone cannot predict a speedup.
+
 For a non-speculative reference, run
 `python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`
 against a fresh loopback vLLM instance with speculative decoding disabled.
