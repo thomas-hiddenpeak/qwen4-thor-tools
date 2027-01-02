@@ -135,6 +135,14 @@ with their host calls. The gaps include work outside CUDA and cannot isolate
 storage latency. Use the original uninstrumented
 HTTP results for the performance decision.
 
+For the C8 experiment use `python3 -IB tools/qwen4_ordinary_trace.py DIRECTORY
+--expert-order` on `docs/evidence/qwen4-35b-output-pack-20270102`. This checks
+the published timeline and expert summary. Add `--exports Q4T.sqlite C8.sqlite`
+to reconstruct the packed output projections and the order of the shared
+and routed experts from the two original q4t exports. Each trace covers 40
+layers over the last 225 decode steps. The reported span includes concurrent
+work from the joint projection through the final merge.
+
 For a non-speculative reference, run
 `python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`
 against a fresh loopback vLLM instance with speculative decoding disabled.

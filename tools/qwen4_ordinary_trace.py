@@ -13,9 +13,13 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
+import statistics
 
 Q4T_SHA = "c35071a8d022b18aed55e6271fb45767c4e3a79588719c4503ca8c84e6fd86b2"
 REFERENCE_SHA = "5a5a980948904560c4d50ab61e310e444df2bb1d20a533cb6ed14b6de7d74708"
+PACKED_SHA = "a1c8a694ca99d704be8e6e585366504c68ea3f01aeefbc4573db0a7b37a91a17"
+PACKED_TIMELINE_SHA = "900f298ae18e1952a16c35b6f20b0d4d7c666c3332e1d3a7c932dca0a37b6c49"
+ORDER_SHA = "368bd86157a1cd97afe38ebbc054f5fe79f8daa4d401e75399958fabd66e2b92"
 PARTS = {"first": (0, 1), "build": (1, 31), "steady": (31, 256)}
 VOCAB = "nvjet_sm110_tst_128x8_64x12_2x1_v_bz_TNT"
 
@@ -37,10 +41,14 @@ def open_trace(path, pid):
         for table in ("KERNEL", "MEMCPY", "MEMSET"):
             kernel = table == "KERNEL"
             sel = (
-                "s.value,k.gridX,k.gridY,k.gridZ,k.graphId" if kernel else f"'{table}',0,0,0,null"
+                "s.value,k.gridX,k.gridY,k.gridZ,k.graphId"
+                if kernel
+                else f"'{table}',0,0,0,null"
             )
             query = (
-                "select k.start,k.end," + sel + ",k.streamId,k.globalPid,k.deviceId,k.contextId "
+                "select k.start,k.end,"
+                + sel
+                + ",k.streamId,k.globalPid,k.deviceId,k.contextId "
                 "from CUPTI_ACTIVITY_KIND_" + table + " k"
             )
             if kernel:
@@ -351,7 +359,9 @@ def ref_group(rows, stage):
             or (n == "elementwise_kernel" and x == 26112)
         ):
             tag = "gdn.core"
-        elif n.startswith("_ple_") or (n == "vectorized_gather_kernel" and x in (16, 1024, 52224)):
+        elif n.startswith("_ple_") or (
+            n == "vectorized_gather_kernel" and x in (16, 1024, 52224)
+        ):
             tag = "ple"
         else:
             tag = "other"
@@ -485,12 +495,16 @@ def transfer_budget(path, rows):
 
 
 def reconstruct(q4t, reference, *, budget=None, transfers=None):
-    assert digest(q4t) == Q4T_SHA and digest(reference) == REFERENCE_SHA, "unexpected trace export"
+    assert digest(q4t) == Q4T_SHA and digest(reference) == REFERENCE_SHA, (
+        "unexpected trace export"
+    )
     engine_rows = open_trace(q4t, 735727)
     q = split(engine_rows, lambda n, x, y, z: n == "ProjectStored", q4_group)
     if budget is not None:
         budget.update(projection_budget(engine_rows))
-        assert q["windows"][0][:3] == [budget[k] for k in ("elapsed_ns", "active_ns", "idle_ns")]
+        assert q["windows"][0][:3] == [
+            budget[k] for k in ("elapsed_ns", "active_ns", "idle_ns")
+        ]
     if transfers is not None:
         transfers.update(transfer_budget(q4t, engine_rows))
     # vLLM scores each chunk. Keep five interim projections in the first
@@ -513,7 +527,9 @@ def summarize(run, phase):
     part = windows[lo:hi]
     for elapsed, busy, idle, large, moe in part:
         assert all(type(n) is int for n in (elapsed, busy, idle, large, moe))
-        assert busy + idle == elapsed and 0 <= large <= idle and 0 <= moe <= busy, "invalid union"
+        assert busy + idle == elapsed and 0 <= large <= idle and 0 <= moe <= busy, (
+            "invalid union"
+        )
     costs = run["stages"][phase]
     assert costs["vocab"][0] == hi - lo
     assert all(type(n) is int and n > 0 for pair in costs.values() for n in pair)
@@ -534,12 +550,135 @@ def summarize(run, phase):
     }
 
 
+def packed_group(rows, stage):
+    """Resolve C8's packed outputs against the 40 ordered layer positions."""
+    normal = [
+        (a, b, "ProjectWide" if n == "Output" else n, x, y, z, g, s)
+        for a, b, n, x, y, z, g, s in rows
+    ]
+    assert sum(r[2] == "RestoreOutput" for r in rows) == (160 if stage == "first" else 0)
+    assert sum(r[2] == "Output" for r in rows) == 40
+    for row, tag in zip(rows, q4_group(normal, stage), strict=True):
+        if row[2] == "RestoreOutput":
+            assert row[3:6] == (4096, 1, 1)
+            tag = "restore.output"
+        elif row[2] == "Output":
+            assert tag in ("gdn.out", "qsa.out")
+        else:
+            assert tag not in ("gdn.out", "qsa.out") or row[2] == "ProjectTile"
+        yield tag
+
+
+def expert_offsets(items):
+    """Return start order, signed offset and durations in nanoseconds."""
+    names = [r[2] for r in items]
+    assert len(items) == 10 and names[0] == "ProjectMoe" and names[-1] == "MoECombineKernel"
+    assert all(items[0][0] <= a < b <= items[-1][1] for a, b, *_ in items)
+    assert all(x[0] <= y[0] for x, y in zip(items, items[1:]))
+    shared = ("SwiGLUKernel", "ProjectRow")
+    routed = [r for r in items if r[2] not in shared]
+    main = [r[2] for r in routed]
+    assert len(main) == 8 and names.count("ProjectRow") == names.count("SwiGLUKernel") == 1
+    assert len({r[-1] for r in routed}) == 1
+    assert main[3].startswith("nvjet_sm110_ootst_256x128_")
+    assert main[5].startswith("nvjet_sm110_ootst_128x128_")
+    assert main[1:3] == ["RouterTopkKernel", "PrepareMoEDecodeKernel"]
+    assert main[4] == "PrepareMoEDecodeKernel" and main[6] == "CombineMoEDecodeKernel"
+    act = items[names.index("SwiGLUKernel")]
+    out = items[names.index("ProjectRow")]
+    assert act[-1] == out[-1] and items[0][1] <= act[0] < act[1] <= out[0]
+    assert out[1] <= items[-1][0]
+    # Both exports record overlapping timestamps on the routed stream
+    # for preparation and its matrix multiply. Keep the observed start
+    # times and use the outer span, without adding individual durations.
+    sequence = items if act[-1] == routed[0][-1] else routed
+    for left, right in zip(sequence, sequence[1:]):
+        if left[1] > right[0]:
+            assert left[2] == "PrepareMoEDecodeKernel" and right[2] in (main[3], main[5])
+            assert left[1] < right[1]
+    u, v = routed[3][:2]
+    g, h = routed[5][:2]
+    s, t = out[:2]
+    if s < u:
+        key = "before_up"
+    elif s < v:
+        key = "up_active"
+    elif s < g:
+        key = "between"
+    else:
+        key = "down" if s < h else "after"
+    return key, (s - u, t - s, v - u, h - g, items[-1][1] - items[0][0])
+
+
+def expert_order(rows):
+    """Summarize the 40 per-layer expert groups for each of the last 225 tokens."""
+    rows = [r for r in rows if r[2] not in ("MEMSET", "MEMCPY")]
+    groups = defaultdict(list)
+    ends = [b for a, b, n, *_ in rows if n == "ProjectStored"]
+    assert len(ends) == 256
+    start, end = PARTS["steady"]
+    count = 0
+    step = start
+    for i, row in enumerate(rows):
+        if step == end:
+            break
+        if row[0] < ends[start - 1]:
+            continue
+        if row[2] == "ProjectStored":
+            assert count == 40
+            count = 0
+            step += 1
+        elif row[2] == "ProjectMoe":
+            items = rows[i : i + 10]
+            key, values = expert_offsets(items)
+            assert items[-1][1] <= ends[step]
+            groups[key].append(values)
+            count += 1
+    assert step == end
+    return {
+        k: {
+            "count": len(v),
+            "mean_ns": [statistics.mean(col) for col in zip(*v)],
+            "median_ns": [statistics.median(col) for col in zip(*v)],
+        }
+        for k, v in groups.items()
+    }
+
+
+def compare_experts(directory, paths):
+    raw = (directory / "timeline.json").read_bytes()
+    detail = (directory / "expert-order.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == PACKED_TIMELINE_SHA, "unexpected C8 timeline"
+    assert hashlib.sha256(detail).hexdigest() == ORDER_SHA, "unexpected expert order"
+    run = json.loads(raw)
+    order = json.loads(detail)
+    if paths:
+        baseline, packed = paths
+        assert digest(baseline) == Q4T_SHA and digest(packed) == PACKED_SHA
+        old = open_trace(baseline, 735727)
+        new = open_trace(packed, 1015339)
+        assert split(new, lambda n, x, y, z: n == "ProjectStored", packed_group) == run
+        assert {"f7f859a88": expert_order(old), "bce75f7a2": expert_order(new)} == order
+    for version in ("f7f859a88", "bce75f7a2"):
+        assert sum(group["count"] for group in order[version].values()) == 225 * 40
+        for name, group in sorted(order[version].items()):
+            span = group["mean_ns"][-1] / 1e3
+            print(version, name, group["count"], "groups, mean span us", span)
+    print("steady ms", summarize(run, "steady")["elapsed"])
+
+
 def main():
     if not __debug__:
         raise RuntimeError("run without Python -O to enable the trace checks")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument("--exports", type=Path, nargs=2, metavar=("Q4T", "VLLM"))
+    parser.add_argument(
+        "--exports",
+        type=Path,
+        nargs=2,
+        metavar=("BASELINE", "SECOND"),
+        help="16K q4t and vLLM traces, or q4t and C8 traces with --expert-order",
+    )
     report = parser.add_mutually_exclusive_group()
     report.add_argument(
         "--budget",
@@ -549,7 +688,15 @@ def main():
     report.add_argument(
         "--transfers", action="store_true", help="print q4t first-window transfer gaps as JSON"
     )
+    report.add_argument(
+        "--expert-order",
+        action="store_true",
+        help="check packed output grids and compare shared and routed expert start times",
+    )
     args = parser.parse_args()
+    if args.expert_order:
+        compare_experts(args.directory, args.exports)
+        return
     if (args.budget or args.transfers) and not args.exports:
         parser.error("transfer and activity reports require --exports")
     path = args.directory / "timeline.json"

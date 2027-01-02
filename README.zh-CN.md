@@ -103,6 +103,13 @@ Nsight Systems 导出，可加 `--exports Q4T.sqlite VLLM.sqlite` 校验身份�
 同步拷贝、四次 FP8 上传与相应的主机调用。空档包含 CUDA 以外的工作，
 无法单独确定存储延迟。性能判定沿用原始无插桩 HTTP 数据。
 
+复核 C8 时，运行 `python3 -IB tools/qwen4_ordinary_trace.py DIRECTORY
+--expert-order`，目录改为 `docs/evidence/qwen4-35b-output-pack-20270102`。
+默认核对公开时间线和专家汇总。如有两份原始 q4t 导出，再加
+`--exports Q4T.sqlite C8.sqlite`，重建压缩输出投影和共享专家、路由专家的
+启动顺序。每份轨迹取最后 225 个解码步，每步 40 层。报告中的跨度从
+联合投影开始计到最终合并结束，包含并发工作。
+
 测量无投机参考时，在同一引擎独占 GPU 租约内启动关闭投机的新 vLLM
 回环实例并运行
 `python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`。

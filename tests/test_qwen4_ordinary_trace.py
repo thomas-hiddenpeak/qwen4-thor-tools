@@ -105,6 +105,69 @@ class OrdinaryTraceTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             TRACE["reconstruct"](Path(__file__), Path(__file__))
 
+    def test_packed_projection_order(self):
+        outputs = {"gdn.out", "qsa.out"}
+        positions = list(TRACE["wide"]())
+        rows = [
+            (i, i + 1, "Output" if name in outputs else "ProjectWide", x, 1, 1, 0, 7)
+            for i, (name, x) in enumerate(positions)
+        ]
+        label = TRACE["packed_group"]
+        self.assertEqual(list(label(rows, "steady")), [name for name, _ in positions])
+        misplaced = list(rows)
+        # Equal grid dimensions must not hide a swap with the PLE projection.
+        first = positions.index(("gdn.out", 64))
+        other = positions.index(("ple", 64))
+        for i, j in [(first, other), (other, first)]:
+            misplaced[i] = (*rows[i][:2], rows[j][2], *rows[i][3:])
+        for bad in [misplaced, rows[2:], [(*rows[0][:3], 1, *rows[0][4:]), *rows[1:]]]:
+            with self.assertRaises(AssertionError):
+                list(label(bad, "steady"))
+        with self.assertRaises(AssertionError):
+            list(label(rows, "first"))
+
+    def test_expert_timing_and_streams(self):
+        offsets = TRACE["expert_offsets"]
+        main = [
+            (0, 2, "ProjectMoe", 7),
+            (2, 4, "RouterTopkKernel", 7),
+            (4, 6, "PrepareMoEDecodeKernel", 7),
+            (6, 12, "nvjet_sm110_ootst_256x128_test", 7),
+            (12, 14, "PrepareMoEDecodeKernel", 7),
+            (14, 18, "nvjet_sm110_ootst_128x128_test", 7),
+            (18, 19, "CombineMoEDecodeKernel", 7),
+            (24, 26, "MoECombineKernel", 7),
+        ]
+
+        def example(start, stream=13):
+            shared = [
+                (start - 1, start, "SwiGLUKernel", stream),
+                (start, start + 3, "ProjectRow", stream),
+            ]
+            return sorted(main + shared)
+
+        for start, name in [
+            (4, "before_up"),
+            (6, "up_active"),
+            (12, "between"),
+            (14, "down"),
+            (18, "after"),
+        ]:
+            self.assertEqual(offsets(example(start)), (name, (start - 6, 3, 6, 4, 26)))
+        self.assertEqual(offsets(example(20, 7))[0], "after")
+        overlap = example(20, 7)
+        overlap[2] = (4, 9, "PrepareMoEDecodeKernel", 7)
+        self.assertEqual(offsets(overlap), ("after", (14, 3, 6, 4, 26)))
+        for invalid in [main, example(10, 7), example(22), example(10)[::-1]]:
+            with self.subTest(rows=invalid), self.assertRaises(AssertionError):
+                offsets(invalid)
+
+    def test_missing_expert_steps(self):
+        rows = [(i, i + 1, "ProjectStored", 7) for i in range(256)]
+        for incomplete in [rows, rows[:-1]]:
+            with self.assertRaises(AssertionError):
+                TRACE["expert_order"](incomplete)
+
 
 if __name__ == "__main__":
     unittest.main()
