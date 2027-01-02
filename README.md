@@ -126,8 +126,11 @@ For the January 2 ordinary 16K trace, run
 the aggregates locally, add `--exports Q4T.sqlite VLLM.sqlite` with both
 original Nsight Systems exports. The tool checks their identities and reads
 them offline. It includes interim vocabulary projections in prefill and
-reports overlapping expert work once in `moe.union`. Use the original
-uninstrumented HTTP results for the performance decision.
+reports overlapping expert work once in `moe.union`. With the same exports,
+add `--budget` for JSON showing first-window activity, the union of six
+projection kernels, remaining activity and gaps across all streams. These
+intervals describe the observed schedule. Use the original uninstrumented
+HTTP results for the performance decision.
 
 For a non-speculative reference, run
 `python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`

@@ -10,6 +10,28 @@ TRACE = runpy.run_path(str(ROOT / "tools/qwen4_ordinary_trace.py"))
 
 
 class OrdinaryTraceTest(unittest.TestCase):
+    def test_projection_overlap_and_drain(self):
+        account = TRACE["projection_budget"]
+        rows = [
+            (0, 15, "Screen"),
+            (1, 4, "Repair"),
+            (5, 10, "outside"),
+            (8, 18, "outside"),
+            (21, 24, "ProjectStored"),
+            (27, 33, "decode"),
+        ]
+        budget = account(rows)
+        self.assertEqual(budget["elapsed_ns"], 24)
+        self.assertEqual(budget["projection_ns"], 15)
+        self.assertEqual(budget["remaining_ns"], 16)
+        self.assertEqual(budget["intersection_ns"], 10)
+        self.assertEqual(budget["gaps_ns"], {"outside to ProjectStored": 3})
+        self.assertNotIn("decode", budget["kernels"])
+        with self.assertRaises(AssertionError):
+            account([(0, 25, "Repair"), *rows])
+        with self.assertRaises(AssertionError):
+            account([rows[2], *rows])
+
     def test_nested_and_concurrent_work(self):
         rows = [(0, 40), (2, 21), (36, 50), (53, 57)]
         labels = ["moe.in", "moe.core", "moe.out", "vocab"]

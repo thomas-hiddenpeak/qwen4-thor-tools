@@ -362,9 +362,64 @@ def ref_group(rows, stage):
     assert graphs == ({} if first else {254: 1178}), graphs
 
 
-def reconstruct(q4t, reference):
+def busy_time(rows):
+    """Union in nanoseconds across all streams in start order."""
+    duration = end = prior = 0
+    for a, b, *_ in rows:
+        assert prior <= a < b
+        prior = a
+        duration += max(0, b - max(a, end))
+        end = max(end, b)
+    return duration
+
+
+def projection_budget(rows):
+    """Account for all observed work left outside six large projection kernels.
+
+    This is interval accounting on an existing trace. The schedule could
+    change after modifying a kernel, so the remainder is not a prediction.
+    """
+    stop = next(i for i, row in enumerate(rows) if row[2] == "ProjectStored")
+    first = rows[: stop + 1]
+    assert max(r[1] for r in first) == first[-1][1]
+    names = {"Measure", "Screen", "Repair", "ProjectTile", "Up", "Norms"}
+    active = busy_time(first)
+    projection = busy_time(r for r in first if r[2] in names)
+    rest = busy_time(r for r in first if r[2] not in names)
+    elapsed = first[-1][1] - first[0][0]
+    counts = Counter()
+    sums = Counter()
+    gaps = Counter()
+    previous = None
+    edge = first[0][0]
+    for a, b, name, *_ in first:
+        counts[name] += 1
+        sums[name] += b - a
+        if a > edge:
+            gaps[f"{previous} to {name}"] += a - edge
+        if b > edge:
+            previous, edge = name, b
+    assert sum(gaps.values()) == elapsed - active
+    return {
+        "elapsed_ns": elapsed,
+        "active_ns": active,
+        "idle_ns": elapsed - active,
+        "projection_names": sorted(names),
+        "projection_ns": projection,
+        "remaining_ns": rest,
+        "intersection_ns": projection + rest - active,
+        "kernels": {key: [counts[key], sums[key]] for key in sorted(counts)},
+        "gaps_ns": dict(gaps),
+    }
+
+
+def reconstruct(q4t, reference, *, budget=None):
     assert digest(q4t) == Q4T_SHA and digest(reference) == REFERENCE_SHA, "unexpected trace export"
-    q = split(open_trace(q4t, 735727), lambda n, x, y, z: n == "ProjectStored", q4_group)
+    engine_rows = open_trace(q4t, 735727)
+    q = split(engine_rows, lambda n, x, y, z: n == "ProjectStored", q4_group)
+    if budget is not None:
+        budget.update(projection_budget(engine_rows))
+        assert q["windows"][0][:3] == [budget[k] for k in ("elapsed_ns", "active_ns", "idle_ns")]
     # vLLM scores each chunk. Keep five interim projections in the first
     # interval without counting them as output token boundaries.
     rows = open_trace(reference, 963215)
@@ -412,7 +467,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--exports", type=Path, nargs=2, metavar=("Q4T", "VLLM"))
+    parser.add_argument(
+        "--budget",
+        action="store_true",
+        help="print q4t first-window accounting as JSON",
+    )
     args = parser.parse_args()
+    if args.budget and not args.exports:
+        parser.error("--budget requires --exports")
     path = args.directory / "timeline.json"
     raw = path.read_bytes()
     expected = "20d5a7ad86e2057c87bb244d7f4626d383566084e7b6b38759a65582c3441344"
@@ -420,7 +482,13 @@ def main():
     data = json.loads(raw)
     assert set(data) == {"q4t", "vllm"}
     if args.exports:
-        assert reconstruct(*args.exports) == data, "trace differs from published timeline"
+        budget = {} if args.budget else None
+        assert reconstruct(*args.exports, budget=budget) == data, (
+            "trace differs from published timeline"
+        )
+        if budget is not None:
+            print(json.dumps(budget, sort_keys=True, indent=2))
+            return
     for phase in PARTS:
         q, v = (summarize(data[key], phase) for key in ("q4t", "vllm"))
         print(f"{phase:<18}    q4t ms    vLLM ms   delta ms")
