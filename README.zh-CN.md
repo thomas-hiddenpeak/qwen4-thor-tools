@@ -92,6 +92,13 @@ NVIDIA 权重载荷不同，不能互认这些结果。
 
 ### 对照 Qwen4 35B 参考工作负载
 
+复核 1 月 2 日的普通推理 16K 时间线时，运行
+`python3 -IB tools/qwen4_ordinary_trace.py DIRECTORY`，目录指向引擎的
+`docs/evidence/qwen4-35b-ordinary-flow-20270102`。本机如有两份原始
+Nsight Systems 导出，可加 `--exports Q4T.sqlite VLLM.sqlite` 校验身份并
+离线重建汇总。中间段的词表投影计入预填，`moe.union` 对专家活动取时间
+区间并集。性能判定沿用原始无插桩 HTTP 数据。
+
 测量无投机参考时，在同一引擎独占 GPU 租约内启动关闭投机的新 vLLM
 回环实例并运行
 `python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`。

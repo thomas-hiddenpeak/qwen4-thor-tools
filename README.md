@@ -120,6 +120,15 @@ does not infer statistical equivalence or grant deployment approval.
 
 ### Compare the Qwen4 35B reference workload
 
+For the January 2 ordinary 16K trace, run
+`python3 -IB tools/qwen4_ordinary_trace.py DIRECTORY` on the engine's
+`docs/evidence/qwen4-35b-ordinary-flow-20270102` directory. To reconstruct
+the aggregates locally, add `--exports Q4T.sqlite VLLM.sqlite` with both
+original Nsight Systems exports. The tool checks their identities and reads
+them offline. It includes interim vocabulary projections in prefill and
+reports overlapping expert work once in `moe.union`. Use the original
+uninstrumented HTTP results for the performance decision.
+
 For a non-speculative reference, run
 `python3 -IB tools/qwen4_plain_reference.py RESULTS plain.json --port PORT`
 against a fresh loopback vLLM instance with speculative decoding disabled.
