@@ -10,6 +10,24 @@ TRACE = runpy.run_path(str(ROOT / "tools/qwen4_ordinary_trace.py"))
 
 
 class OrdinaryTraceTest(unittest.TestCase):
+    def test_synchronous_transfers(self):
+        intervals = TRACE["copy_intervals"]
+        blocks = [(2, 6, 0, 9, 4096), (20, 24, 15, 25, 4097)]
+        self.assertEqual(
+            intervals(blocks),
+            dict(
+                blocks=2,
+                copy_ns=8,
+                gaps_ns=14,
+                between_calls_ns=6,
+                raw_bytes=8193,
+                aligned_bytes=12288,
+            ),
+        )
+        for invalid in ([], blocks[::-1], [(1, 2, 1, 1, 1)], [blocks[0], (9, 11, 8, 12, 1)]):
+            with self.subTest(invalid=invalid), self.assertRaises(AssertionError):
+                intervals(invalid)
+
     def test_projection_overlap_and_drain(self):
         account = TRACE["projection_budget"]
         rows = [

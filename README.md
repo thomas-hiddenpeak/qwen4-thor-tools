@@ -129,7 +129,10 @@ them offline. It includes interim vocabulary projections in prefill and
 reports overlapping expert work once in `moe.union`. With the same exports,
 add `--budget` for JSON showing first-window activity, the union of six
 projection kernels, remaining activity and gaps across all streams. These
-intervals describe the observed schedule. Use the original uninstrumented
+intervals describe the observed schedule. With `--transfers` in place of
+`--budget`, correlate the 124 synchronous prefix copies and four FP8 uploads
+with their host calls. The gaps include work outside CUDA and cannot isolate
+storage latency. Use the original uninstrumented
 HTTP results for the performance decision.
 
 For a non-speculative reference, run

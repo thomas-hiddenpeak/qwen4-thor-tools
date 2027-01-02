@@ -413,13 +413,86 @@ def projection_budget(rows):
     }
 
 
-def reconstruct(q4t, reference, *, budget=None):
+def copy_intervals(blocks):
+    """Bound time between adjacent CPU calls by the corresponding GPU gap."""
+    busy = between = gaps = raw = aligned = 0
+    previous = None
+    for start, end, enter, leave, size in blocks:
+        assert enter <= start < end <= leave and size > 0
+        if previous is not None:
+            stop, returned = previous
+            assert returned <= enter
+            gaps += start - stop
+            between += enter - returned
+        busy += end - start
+        raw += size
+        aligned += (size + 4095) // 4096 * 4096
+        previous = end, leave
+    assert blocks and busy + gaps == blocks[-1][1] - blocks[0][0]
+    return dict(
+        blocks=len(blocks),
+        raw_bytes=raw,
+        aligned_bytes=aligned,
+        copy_ns=busy,
+        gaps_ns=gaps,
+        between_calls_ns=between,
+    )
+
+
+def transfer_budget(path, rows):
+    """Select the one full prefix transfer and the four FP8 loads in this trace."""
+    stop = next(i for i, row in enumerate(rows) if row[2] == "ProjectStored")
+    first = rows[: stop + 1]
+    copies = {}
+    with closing(
+        sqlite3.connect(path.resolve().as_uri() + "?immutable=1&mode=ro", uri=True)
+    ) as con:
+        query = """
+            select m.start, m.end, m.streamId, m.copyKind, m.bytes,
+                   r.start, r.end, r.globalTid, s.value
+            from CUPTI_ACTIVITY_KIND_MEMCPY m
+            join CUPTI_ACTIVITY_KIND_RUNTIME r on m.correlationId = r.correlationId
+            join StringIds s on s.id = r.nameId
+            where m.start < ? and (r.globalTid >> 24) = (m.globalPid >> 24)
+        """
+        for a, b, stream, kind, size, enter, leave, tid, name in con.execute(
+            query, (first[-1][1],)
+        ):
+            key = (a, b, stream)
+            assert key not in copies
+            copies[key] = (kind, size, enter, leave, tid, name)
+
+    blocks, loads, positions, threads = [], [], [], set()
+    edge = first[0][0]
+    for i, (a, b, label, *_, stream) in enumerate(first):
+        if label == "MEMCPY":
+            kind, size, enter, leave, tid, name = copies.pop((a, b, stream))
+            if kind == 2 and name == "cudaMemcpy_v3020":
+                assert a >= edge
+                positions.append(i)
+                blocks.append((a, b, enter, leave, size))
+                threads.add((tid, stream))
+            if kind == 1 and first[i + 1][2] == "Fp8ToBf16Kernel" and size >= 4095 * 2048:
+                assert first[i - 1][2] == "Combine35" and first[i - 1][1] == edge
+                assert name == "cudaMemcpyAsync_v3020" and edge <= enter <= a
+                loads.append(dict(bytes=size, gap_ns=a - edge, before_submit_ns=enter - edge))
+                threads.add((tid, stream))
+        edge = max(edge, b)
+    assert not copies and len(threads) == 1
+    assert len(positions) == 124 and positions[-1] - positions[0] == 123
+    assert [entry["bytes"] for entry in loads] == [4096 * 2048] * 3 + [4095 * 2048]
+    return {"prefix": copy_intervals(blocks), "fp8": loads}
+
+
+def reconstruct(q4t, reference, *, budget=None, transfers=None):
     assert digest(q4t) == Q4T_SHA and digest(reference) == REFERENCE_SHA, "unexpected trace export"
     engine_rows = open_trace(q4t, 735727)
     q = split(engine_rows, lambda n, x, y, z: n == "ProjectStored", q4_group)
     if budget is not None:
         budget.update(projection_budget(engine_rows))
         assert q["windows"][0][:3] == [budget[k] for k in ("elapsed_ns", "active_ns", "idle_ns")]
+    if transfers is not None:
+        transfers.update(transfer_budget(q4t, engine_rows))
     # vLLM scores each chunk. Keep five interim projections in the first
     # interval without counting them as output token boundaries.
     rows = open_trace(reference, 963215)
@@ -467,14 +540,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--exports", type=Path, nargs=2, metavar=("Q4T", "VLLM"))
-    parser.add_argument(
+    report = parser.add_mutually_exclusive_group()
+    report.add_argument(
         "--budget",
         action="store_true",
         help="print q4t first-window accounting as JSON",
     )
+    report.add_argument(
+        "--transfers", action="store_true", help="print q4t first-window transfer gaps as JSON"
+    )
     args = parser.parse_args()
-    if args.budget and not args.exports:
-        parser.error("--budget requires --exports")
+    if (args.budget or args.transfers) and not args.exports:
+        parser.error("transfer and activity reports require --exports")
     path = args.directory / "timeline.json"
     raw = path.read_bytes()
     expected = "20d5a7ad86e2057c87bb244d7f4626d383566084e7b6b38759a65582c3441344"
@@ -483,11 +560,12 @@ def main():
     assert set(data) == {"q4t", "vllm"}
     if args.exports:
         budget = {} if args.budget else None
-        assert reconstruct(*args.exports, budget=budget) == data, (
+        transfers = {} if args.transfers else None
+        assert reconstruct(*args.exports, budget=budget, transfers=transfers) == data, (
             "trace differs from published timeline"
         )
-        if budget is not None:
-            print(json.dumps(budget, sort_keys=True, indent=2))
+        if budget is not None or transfers is not None:
+            print(json.dumps(budget or transfers, sort_keys=True, indent=2))
             return
     for phase in PARTS:
         q, v = (summarize(data[key], phase) for key in ("q4t", "vllm"))
